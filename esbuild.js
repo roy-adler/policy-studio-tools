@@ -30,7 +30,11 @@ async function main() {
     entryPoints: ['src/extension.ts'],
     bundle: true,
     format: 'cjs',
-    minify: production,
+    // Never minify: the Marketplace malware scan can flag minified bundles
+    // as obfuscated and reject the version after upload. Readable output
+    // keeps the VSIX small enough (bundling already drops node_modules).
+    minify: false,
+    keepNames: true,
     sourcemap: !production,
     sourcesContent: false,
     platform: 'node',
