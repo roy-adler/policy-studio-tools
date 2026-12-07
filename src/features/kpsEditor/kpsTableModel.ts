@@ -275,11 +275,11 @@ export function buildKpsSession(
       }
     }
 
-    const readKey = schemaFilesByTable[tableName]?.readKey;
+    const keyColumn = resolveKeyColumn(tableName, columns, schemaFilesByTable[tableName], warnings);
     tables[tableName] = {
       tableName,
       columns,
-      keyColumn: readKey && columns.includes(readKey) ? readKey : columns[0],
+      keyColumn,
       schemaColumns,
       columnTypes,
       listElementTypes,
@@ -296,4 +296,32 @@ export function buildKpsSession(
     tables,
     warnings,
   };
+}
+
+/**
+ * The table's primary key, as the Store Group defines it (`fields.key`). The
+ * key is never guessed from the column order: without a usable key, rows are
+ * not matched across stages and a warning explains why.
+ */
+function resolveKeyColumn(
+  tableName: string,
+  columns: string[],
+  schemaFiles: KpsSchemaFiles | undefined,
+  warnings: string[],
+): string | undefined {
+  const suffix = 'rows cannot be matched across stages (no row order sync, no all-stages view)';
+  if (!schemaFiles) {
+    warnings.push(`No Store Group found for ${tableName}, so its key is unknown: ${suffix}`);
+    return undefined;
+  }
+  const key = schemaFiles.primaryKey;
+  if (!key) {
+    warnings.push(`The Store Group of ${tableName} defines no key: ${suffix}`);
+    return undefined;
+  }
+  if (!columns.includes(key)) {
+    warnings.push(`The Store Group key "${key}" of ${tableName} is not a column of the table: ${suffix}`);
+    return undefined;
+  }
+  return key;
 }

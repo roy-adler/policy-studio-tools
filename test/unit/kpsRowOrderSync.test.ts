@@ -13,7 +13,7 @@ const TABLE = 'T_Routes.json';
 
 function session(
   stages: Record<string, Array<Record<string, unknown>> | null>,
-  readKey?: string,
+  primaryKey: string | null = 'name',
 ): KpsSession {
   const ids = Object.keys(stages);
   const contents: Record<string, string | null> = {};
@@ -31,7 +31,15 @@ function session(
     contents,
     {},
     {},
-    readKey ? { [TABLE]: { storeGroupPath: '/s.yaml', typeGroupPath: '/t.yaml', readKey } } : {},
+    primaryKey === null
+      ? {}
+      : {
+          [TABLE]: {
+            storeGroupPath: '/s.yaml',
+            typeGroupPath: '/t.yaml',
+            ...(primaryKey ? { primaryKey } : {}),
+          },
+        },
   );
 }
 
@@ -89,7 +97,7 @@ describe('kps row order sync across stages', () => {
     expect(s.tables[TABLE].stages.TEST.status).toBe('missing');
   });
 
-  it('matches by the Store Group readKey column when it is set', () => {
+  it('matches by the Store Group key column, not the first column', () => {
     const data = (ids: string[], label: string) => ids.map((id) => ({ name: label, id }));
     const s = session({ DEVL: data(['1', '2', '3'], 'same'), TEST: data(['3', '2', '1'], 'same') }, 'id');
     expect(s.tables[TABLE].keyColumn).toBe('id');
@@ -98,9 +106,15 @@ describe('kps row order sync across stages', () => {
     expect(keys(s, 'TEST', 'id')).toEqual(['2', '3', '1']);
   });
 
-  it('falls back to the first column when readKey is empty or not a column', () => {
-    expect(session({ DEVL: rows(['a'], 'd') }).tables[TABLE].keyColumn).toBe('name');
-    expect(session({ DEVL: rows(['a'], 'd') }, 'nope').tables[TABLE].keyColumn).toBe('name');
+  it('has no key column, and does not sync, when the Store Group key is missing or not a column', () => {
+    for (const key of [null, '', 'nope']) {
+      const s = session({ DEVL: rows(['a', 'b'], 'd'), TEST: rows(['a', 'b'], 't') }, key);
+      expect(s.tables[TABLE].keyColumn).toBeUndefined();
+      expect(s.warnings.some((w) => w.includes(TABLE) && w.includes('cannot be matched'))).toBe(true);
+      moveRow(s, TABLE, 'DEVL', 1, 0);
+      expect(syncRowOrderAcrossStages(s, TABLE, 'DEVL')).toEqual([]);
+      expect(keys(s, 'TEST')).toEqual(['a', 'b']);
+    }
   });
 
   it('matches duplicate keys first-to-first and leaves rows without a key in place', () => {
@@ -130,7 +144,7 @@ describe('kps row order sync across stages', () => {
     expect(findStageGroups(s.tables[TABLE], s.stageIds)).toEqual(before);
   });
 
-  it('reads readKey from the Store Group YAML', () => {
+  it('reads the primary key from the Store Group YAML key field, not readKey', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kps-readkey-'));
     const policy = path.join(root, 'POLICY_yaml');
     const stores = path.join(policy, 'Environment Configuration', 'Key Property Stores', 'C');
@@ -162,7 +176,8 @@ type: KPSReadWriteStore
 fields:
   aliases: T_R
   type: /Environment Configuration/Key Property Stores/C/Type Group/R
-  readKey: id
+  readKey: label
+  key: id
 `,
     );
     fs.mkdirSync(path.join(root, 'KPS', 'DEVL'), { recursive: true });
