@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  # Manual retry: Actions > Release > Run workflow. Each run gets a new
+  # version number, so a version the Marketplace rejected is never reused.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -86,3 +89,30 @@ jobs:
             exit 0
           fi
           npm run vscode:publish -- "${{ steps.version.outputs.release }}"
+
+      # vsce reports "Published" as soon as the upload is accepted, but the
+      # Marketplace scans and signs the version afterwards and can still
+      # reject it. Wait until the version is public so a rejection turns
+      # this run red instead of failing silently.
+      - name: Verify the version went live on the Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          RELEASE_VERSION: ${{ steps.version.outputs.release }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then
+            echo "VSCE_PAT not configured — nothing was published, skipping check."
+            exit 0
+          fi
+          EXT_ID="$(node -p "const p=require('./package.json'); p.publisher + '.' + p.name")"
+          for attempt in $(seq 1 30); do
+            LIVE="$(npx --no-install vsce show "$EXT_ID" --json 2>/dev/null \
+              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log((JSON.parse(s).versions||[]).map(v=>v.version).join(" "))}catch{console.log("")}})')"
+            if echo " $LIVE " | grep -q " $RELEASE_VERSION "; then
+              echo "$EXT_ID v$RELEASE_VERSION is live on the Marketplace."
+              exit 0
+            fi
+            echo "Attempt $attempt: v$RELEASE_VERSION not live yet, waiting 30s..."
+            sleep 30
+          done
+          echo "::error::$EXT_ID v$RELEASE_VERSION did not appear on the Marketplace within 15 minutes. It was probably rejected during the Marketplace's own scan or signing. The reason is shown on the publisher hub: https://marketplace.visualstudio.com/manage/publishers/$(node -p "require('./package.json').publisher")"
+          exit 1
