@@ -7,4 +7,4 @@ fields:
   type: /Environment Configuration/Key Property Stores/JWT_Collection/Type Group/Routes
   dataSorce: /null
   readKey: ""
-  key: routes
+  key: name

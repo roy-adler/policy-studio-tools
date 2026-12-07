@@ -44,16 +44,17 @@ export interface KpsStageTable {
 export interface KpsSchemaFiles {
   storeGroupPath: string;
   typeGroupPath: string;
-  /** Store Group `fields.readKey`, when set: the column that identifies a row. */
-  readKey?: string;
+  /** Store Group `fields.key`, when set: the table's primary key property. */
+  primaryKey?: string;
 }
 
 export interface KpsTableModel {
   tableName: string;
   columns: string[];
   /**
-   * Column whose value identifies a row across stages (Store Group `readKey`
-   * when it names a column, else the first column). Used to sync row order.
+   * Column whose value identifies a row across stages: the table's primary key
+   * from the Store Group (`fields.key`). Undefined when the Store Group defines
+   * no key or the key is not a column; rows then cannot be matched across stages.
    */
   keyColumn?: string;
   schemaColumns: string[];

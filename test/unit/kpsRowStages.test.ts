@@ -15,7 +15,10 @@ import type { KpsSession } from '../../src/features/kpsEditor/types';
 
 const TABLE = 'T_Routes.json';
 
-function session(stages: Record<string, Array<Record<string, unknown>> | null | string>): KpsSession {
+function session(
+  stages: Record<string, Array<Record<string, unknown>> | null | string>,
+  primaryKey: string | null = 'name',
+): KpsSession {
   const ids = Object.keys(stages);
   const contents: Record<string, string | null> = {};
   for (const id of ids) {
@@ -34,7 +37,7 @@ function session(stages: Record<string, Array<Record<string, unknown>> | null | 
     contents,
     {},
     {},
-    {},
+    { [TABLE]: { storeGroupPath: '/s.yaml', typeGroupPath: '/t.yaml', ...(primaryKey ? { primaryKey } : {}) } },
   );
 }
 
@@ -109,6 +112,21 @@ describe('kps grid row numbers and all-stages panel', () => {
   it('disables the expander for a row without a key value', () => {
     const html = renderKpsEditorHtml(session({ DEVL: [{ name: '', url: 'x' }] }), { cspSource: 'x' });
     expect(html).toMatch(/<button class="row-expand" disabled/);
+  });
+
+  it('uses the Store Group key, not the first column, and explains a missing key', () => {
+    const byUrl = session({ DEVL: [{ name: 'same', url: 'u1' }], TEST: [{ name: 'same', url: 'u2' }] }, 'url');
+    expect(byUrl.tables[TABLE].keyColumn).toBe('url');
+    expect(collectRowAcrossStages(byUrl, TABLE, rowKeyIdAt(byUrl, TABLE, 'DEVL', 0)!).map((e) => e.status)).toEqual([
+      'present',
+      'absent',
+    ]);
+
+    const noKey = session({ DEVL: [{ name: 'a', url: 'x' }] }, null);
+    expect(rowKeyIdAt(noKey, TABLE, 'DEVL', 0)).toBeUndefined();
+    const html = renderKpsEditorHtml(noKey, { cspSource: 'x' });
+    expect(html).toContain('No key defined in the Store Group');
+    expect(html).toContain('defines no key');
   });
 
   it('renders the open panel under its row with editable values per stage', () => {

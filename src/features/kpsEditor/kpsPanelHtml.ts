@@ -604,8 +604,12 @@ function renderStageBody(
       const expanded = keyId !== undefined && expandedKeys.has(keyId);
       const expander =
         keyId === undefined
-          ? `<button class="row-expand" disabled title="No ${escapeHtml(table.keyColumn ?? 'key')} value: cannot match this row in other stages">▸</button>`
-          : `<button class="row-expand" aria-expanded="${expanded}" title="Show this ${escapeHtml(table.keyColumn ?? 'key')} in all stages">${expanded ? '▾' : '▸'}</button>`;
+          ? `<button class="row-expand" disabled title="${
+              table.keyColumn
+                ? `No ${escapeHtml(table.keyColumn)} value: cannot match this row in other stages`
+                : 'No key defined in the Store Group: cannot match rows across stages'
+            }">▸</button>`
+          : `<button class="row-expand" aria-expanded="${expanded}" title="Show this ${escapeHtml(table.keyColumn ?? '')} in all stages">${expanded ? '▾' : '▸'}</button>`;
       const keyAttr = keyId === undefined ? '' : ` data-key-id="${escapeHtml(keyId)}"`;
       const gridRow = `<tr data-row-index="${rowIndex}"${keyAttr} class="draggable-row${expanded ? ' expanded' : ''}"><td class="drag-handle"><span class="drag-grip" draggable="true" data-row-index="${rowIndex}" title="Drag to reorder">⋮⋮</span></td><td class="row-num-cell">${expander}<span class="row-num">${rowIndex + 1}</span></td>${cells}<td class="row-actions"><button class="remove-row" data-row="${rowIndex}">−</button></td></tr>`;
       return expanded && keyId !== undefined

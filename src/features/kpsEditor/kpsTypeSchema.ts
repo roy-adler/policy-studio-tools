@@ -348,11 +348,11 @@ export function loadKpsTypeSchemas(projectRoot: string): KpsTypeSchemaLoad {
     columnTypesByTable[tableName] = parsedType.columnTypes;
     listElementTypesByTable[tableName] = parsedType.listElementTypes;
     schemaColumnsByTable[tableName] = parsedType.columns;
-    const readKey = typeof fields.readKey === 'string' ? fields.readKey.trim() : '';
+    const primaryKey = typeof fields.key === 'string' ? fields.key.trim() : '';
     schemaFilesByTable[tableName] = {
       storeGroupPath: filePath,
       typeGroupPath,
-      ...(readKey ? { readKey } : {}),
+      ...(primaryKey ? { primaryKey } : {}),
     };
   }
 

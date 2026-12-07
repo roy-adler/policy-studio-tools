@@ -723,7 +723,14 @@ export class KpsEditorService {
     if (result.applied) {
       const editedIds = target.kind === 'group' ? target.memberIds : [target.stageId];
       const sourceId = this.session.stageIds.find((id) => editedIds.includes(id));
-      if (sourceId) {
+      const otherPresent = this.session.stageIds.some(
+        (id) => !editedIds.includes(id) && this.session!.tables[tableName]?.stages[id]?.status === 'present',
+      );
+      if (sourceId && otherPresent && !this.session.tables[tableName]?.keyColumn) {
+        void vscode.window.showWarningMessage(
+          `KPS: row order was not applied to other stages because the Store Group of ${tableName} defines no usable key.`,
+        );
+      } else if (sourceId) {
         const synced = syncRowOrderAcrossStages(this.session, tableName, sourceId, editedIds);
         if (synced.length > 0) {
           void vscode.window.setStatusBarMessage(
