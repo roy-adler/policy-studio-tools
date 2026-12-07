@@ -9,7 +9,7 @@ const TABLE = 'T_Routes.json';
 
 function session(
   stages: Record<string, Array<Record<string, unknown>> | null>,
-  readKey?: string,
+  primaryKey: string | null = 'name',
 ): KpsSession {
   const ids = Object.keys(stages);
   const contents: Record<string, string | null> = {};
@@ -27,7 +27,9 @@ function session(
     contents,
     {},
     {},
-    readKey ? { [TABLE]: { storeGroupPath: '/s.yaml', typeGroupPath: '/t.yaml', readKey } } : {},
+    primaryKey === null
+      ? {}
+      : { [TABLE]: { storeGroupPath: '/s.yaml', typeGroupPath: '/t.yaml', primaryKey } },
   );
 }
 
@@ -124,7 +126,7 @@ describe('new KPS row key added to every stage', () => {
     expect(rows(s, 'TEST').map((row) => row.url)).toEqual(['3', '', '4']);
   });
 
-  it('uses the Store Group readKey column and copies the key value as stored', () => {
+  it('uses the Store Group key column and copies the key value as stored', () => {
     const s = session(
       {
         DEVL: [{ name: 'a', id: 1 }],
@@ -137,6 +139,12 @@ describe('new KPS row key added to every stage', () => {
     expect(addKeyRowToOtherStages(s, TABLE, 'DEVL', 1, ['DEVL'])).toEqual(['TEST']);
     expect(rows(s, 'TEST')[1]).toEqual({ name: '', id: rows(s, 'DEVL')[1].id });
     expect(rows(s, 'TEST')[1].id).toBe('7');
+  });
+
+  it('adds nothing to other stages when the Store Group defines no key', () => {
+    const s = session({ DEVL: [{ name: 'a', url: '' }], TEST: [{ name: 'a', url: '' }] }, null);
+    expect(addAndKey(s, 'DEVL', 'new')).toEqual([]);
+    expect(rows(s, 'TEST')).toEqual([{ name: 'a', url: '' }]);
   });
 
   it('does nothing for a row without a key value', () => {
