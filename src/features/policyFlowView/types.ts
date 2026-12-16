@@ -30,6 +30,8 @@ export interface FlowEdge {
   kind: FlowEdgeKind;
   /** Link points at a filter that does not exist in the circuit. */
   dangling: boolean;
+  /** SVG path in canvas coordinates, set once the graph is laid out. */
+  path?: string;
   /** Both ends are part of the same loop in the flow. */
   inLoop?: boolean;
 }

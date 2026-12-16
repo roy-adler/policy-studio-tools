@@ -28,6 +28,7 @@ spaces —
 | `axway-es/` | `Health Check.yaml` | Axway entity-store YAML with start/success/failure fields |
 | `faulty/` | `Policies/Loops/…`, `Policies/Broken/…`, `Policies/Good/Healthy.yaml` | One policy per problem (circular policy calls, filter loops, missing/undefined start, dangling path, duplicate names, call to a missing policy, invalid YAML). Drives the faulty-policy tests. |
 | `studio-export/AUTH_GATEWAY/AUTH_GATEWAY_YAML/` | `Policies/Auth/Check Token.yaml` and others | Realistic export layout (folders with `_parent.yaml`), quoted/next-line/quoted-key start refs, `logging:` blocks, nested `children:`. Drives the policy tree tests. |
+| `back-edges/` | `Token Check.yaml` | `Log token validity` (layer 2) links back up to `Set Response Status` (layer 1), mirroring a real export with `../` refs and `logging:` blocks. Drives edge-routing tests. |
 
 A `large/` fixture (100+ filters) is intentionally not committed; generate one
 locally if a performance smoke test is needed.

@@ -10,7 +10,7 @@ import { getSharedProjectRegistryStore } from '../projectRegistry/projectRegistr
 import type { PolicyStudioProject } from '../projectRegistry/types';
 import { getSharedToolsHubService } from '../toolsSidebar/toolsHubService';
 import { buildFlowGraph } from './flowGraph';
-import { layoutFlowGraph } from './flowLayout';
+import { layoutFlowGraph, routeFlowEdges } from './flowLayout';
 import { getFlowPanelHtml } from './flowPanelHtml';
 import { buildPolicyTree } from './policyTree';
 import { diagnoseProjects, parseErrorProblem, policyKey, type PolicyProblem } from './policyProblems';
@@ -397,6 +397,8 @@ export class PolicyFlowViewService {
       positions[id] = { x: position.x, y: position.y };
     }
 
+    const routed = routeFlowEdges(graph.edges, positions);
+
     void open.panel.webview.postMessage({
       type: 'flowData',
       circuitName: graph.circuitName,
@@ -405,9 +407,9 @@ export class PolicyFlowViewService {
       projectDisplayName: includeProject ? shown.project.displayName : '',
       banner,
       nodes: graph.nodes,
-      edges: graph.edges,
+      edges: routed.edges,
       positions,
-      width: layout.width,
+      width: layout.width + routed.extraWidth,
       height: layout.height,
       warnings,
       problems: graph.problems,

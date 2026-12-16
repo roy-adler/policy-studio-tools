@@ -359,13 +359,8 @@ export function getFlowPanelHtml(nonce: string): string {
       emptyEl.style.display = 'none';
 
       const positions = data.positions;
-      // Links back up (loops) are routed to the right of the nodes: leave room for them.
-      const hasBackEdge = data.edges.some((edge) => {
-        const from = positions[edge.from];
-        const to = positions[edge.to];
-        return from && to && to.y <= from.y;
-      });
-      contentSize = { width: data.width + (hasBackEdge ? 110 : 0), height: data.height };
+      // The canvas width already includes the lanes for links back up (routeFlowEdges).
+      contentSize = { width: data.width, height: data.height };
 
       // Edges below nodes.
       for (const edge of data.edges) {
@@ -373,40 +368,14 @@ export function getFlowPanelHtml(nonce: string): string {
         const to = positions[edge.to];
         if (!from || !to) continue;
 
-        // Offset parallel success/failure edges between the same pair.
-        const hasSibling = data.edges.some(
-          (other) => other !== edge && other.from === edge.from && other.to === edge.to
-        );
-        const dx = hasSibling ? (edge.kind === 'success' ? -10 : 10) : 0;
-
-        let d;
-        if (edge.from === edge.to) {
-          // Filter linking to itself: a loop on the right-hand side.
-          const sx = from.x + NODE_W;
-          const sy = from.y + NODE_H / 2 + (edge.kind === 'success' ? -10 : 10);
-          d = 'M ' + sx + ' ' + (sy - 8) + ' C ' + (sx + 50) + ' ' + (sy - 34) + ', ' + (sx + 50) + ' ' + (sy + 34) + ', ' + sx + ' ' + (sy + 8);
-        } else if (to.y <= from.y) {
-          // Link back up (a loop): route around the right side so it does not cross the nodes.
-          const offset = edge.kind === 'success' ? 0 : 14;
-          const x1 = from.x + NODE_W;
-          const y1 = from.y + NODE_H / 2 + (edge.kind === 'success' ? -6 : 6);
-          const x2 = to.x + NODE_W;
-          const y2 = to.y + NODE_H / 2 + (edge.kind === 'success' ? -6 : 6);
-          const bulge = Math.max(x1, x2) + 40 + offset + Math.min(80, Math.abs(y1 - y2) / 6);
-          d = 'M ' + x1 + ' ' + y1 + ' C ' + bulge + ' ' + y1 + ', ' + bulge + ' ' + y2 + ', ' + x2 + ' ' + y2;
-        } else {
-          const x1 = from.x + NODE_W / 2 + dx;
-          const y1 = from.y + NODE_H;
-          const x2 = to.x + NODE_W / 2 + dx;
-          const y2 = to.y;
-          const midY = (y1 + y2) / 2;
-          d = 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + midY + ', ' + x2 + ' ' + midY + ', ' + x2 + ' ' + y2;
-        }
+        // Geometry comes from routeFlowEdge (flowLayout.ts): forward edges go
+        // bottom-to-top, edges back up run around the right and come down onto the target.
+        if (!edge.path) continue;
 
         const path = el('path', {
           'data-from': edge.from,
           'data-to': edge.to,
-          d,
+          d: edge.path,
           class: 'edge ' + edge.kind + (edge.dangling ? ' dangling' : '') + (edge.inLoop ? ' loop' : ''),
           'marker-end': 'url(#arrow-' + edge.kind + ')',
         }, viewport);

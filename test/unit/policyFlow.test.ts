@@ -3,7 +3,7 @@ import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { parsePolicyYaml } from '../../src/features/circuitSearch/yamlPolicyParser';
 import { buildFlowGraph } from '../../src/features/policyFlowView/flowGraph';
-import { layoutFlowGraph } from '../../src/features/policyFlowView/flowLayout';
+import { layoutFlowGraph, routeFlowEdge, routeFlowEdges } from '../../src/features/policyFlowView/flowLayout';
 import type { PolicyFlowGraph } from '../../src/features/policyFlowView/types';
 
 const fixturesDir = path.join(__dirname, '..', 'fixtures', 'policy-flow');
@@ -472,5 +472,79 @@ describe('layoutFlowGraph', () => {
     expect(layout.positions.size).toBe(2);
     expect(layout.positions.get('A')?.layer).toBe(0);
     expect(layout.positions.get('B')?.layer).toBe(1);
+  });
+});
+
+describe('edge routing — links back up to an earlier layer', () => {
+  it('keeps one outgoing path for a filter that other filters loop back to', async () => {
+    const { content, circuits } = await loadYamlCircuit('back-edges', 'Policies/Token Check.yaml');
+    const graph = buildFlowGraph(circuits[0], content);
+    const layout = layoutFlowGraph(graph);
+
+    const outgoing = graph.edges.filter((e) => e.from === 'Set Response Status');
+    expect(outgoing).toHaveLength(1);
+    expect(outgoing[0]).toMatchObject({ to: 'Set HTTP 403', kind: 'success', dangling: false });
+    // Log token validity sits below Set Response Status and links back up to it.
+    expect(layout.positions.get('Set Response Status')?.layer).toBe(1);
+    expect(layout.positions.get('Log token validity')?.layer).toBe(2);
+    expect(edge(graph, 'Log token validity', 'Set Response Status')?.kind).toBe('success');
+  });
+
+  it('routes an upward edge around the graph into the top of its target', async () => {
+    const { content, circuits } = await loadYamlCircuit('back-edges', 'Policies/Token Check.yaml');
+    const graph = buildFlowGraph(circuits[0], content);
+    const layout = layoutFlowGraph(graph);
+    const positions = Object.fromEntries(
+      [...layout.positions].map(([id, p]) => [id, { x: p.x, y: p.y }]),
+    );
+    const { edges, extraWidth } = routeFlowEdges(graph.edges, positions);
+    const back = edges.find((e) => e.from === 'Log token validity' && e.to === 'Set Response Status')!;
+    const from = positions['Log token validity'];
+    const to = positions['Set Response Status'];
+
+    const numbers = back.path!.match(/-?\d+(\.\d+)?/g)!.map(Number);
+    // Leaves the source's bottom border …
+    expect(numbers[1]).toBe(from.y + 56);
+    // … passes right of every filter …
+    const rightmost = Math.max(...Object.values(positions).map((p) => p.x + 180));
+    expect(Math.max(...numbers.filter((_, i) => i % 2 === 0))).toBeGreaterThan(rightmost);
+    expect(layout.width + extraWidth).toBeGreaterThan(Math.max(...numbers.filter((_, i) => i % 2 === 0)));
+    // … and ends coming down onto the target's top border, inside its width.
+    const [endX, endY] = numbers.slice(-2);
+    const beforeEndY = numbers[numbers.length - 3];
+    expect(endY).toBe(to.y);
+    expect(beforeEndY).toBeLessThan(to.y);
+    expect(endX).toBeGreaterThan(to.x);
+    expect(endX).toBeLessThan(to.x + 180);
+  });
+
+  it('gives every back edge its own lane, parallel success/failure pairs included', () => {
+    const positions = { A: { x: 32, y: 32 }, B: { x: 32, y: 160 }, C: { x: 32, y: 288 } };
+    const { edges, extraWidth } = routeFlowEdges(
+      [
+        { from: 'B', to: 'A', kind: 'success', dangling: false },
+        { from: 'B', to: 'A', kind: 'failure', dangling: false },
+        { from: 'C', to: 'A', kind: 'success', dangling: false },
+      ],
+      positions,
+    );
+    const laneOf = (d: string) => {
+      const xs = d.match(/-?\d+(\.\d+)?/g)!.map(Number).filter((_, i) => i % 2 === 0);
+      return Math.max(...xs);
+    };
+    const lanes = edges.map((e) => laneOf(e.path!));
+    expect(new Set(lanes).size).toBe(3);
+    expect(32 + 180 + 32 + extraWidth).toBeGreaterThan(Math.max(...lanes));
+  });
+
+  it('routes a same-layer edge through the gap below into the target bottom', () => {
+    const d = routeFlowEdge({ x: 32, y: 32 }, { x: 260, y: 32 }, 'success', false, 0);
+    expect(d.startsWith('M 150 88 ')).toBe(true);
+    expect(d.endsWith('L 322 88')).toBe(true);
+  });
+
+  it('keeps forward edges bottom-to-top', () => {
+    const d = routeFlowEdge({ x: 32, y: 32 }, { x: 260, y: 160 }, 'success', false, 0);
+    expect(d).toBe('M 122 88 C 122 124, 350 124, 350 160');
   });
 });
