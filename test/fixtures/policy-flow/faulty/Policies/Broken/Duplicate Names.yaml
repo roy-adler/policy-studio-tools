@@ -1,0 +1,18 @@
+type: FilterCircuit
+fields:
+  name: Duplicate Names
+  start: ./Check
+children:
+- type: Check
+  fields:
+    name: Check
+  routing:
+    success: ../Respond
+- type: Check
+  fields:
+    name: Check
+  routing:
+    success: ../Respond
+- type: Reflector
+  fields:
+    name: Respond

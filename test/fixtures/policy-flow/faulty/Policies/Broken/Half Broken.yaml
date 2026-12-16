@@ -1,0 +1,14 @@
+type: FilterCircuit
+fields:
+  name: Half Broken
+  description: "closing quote was lost
+  start: ./Validate
+children:
+- type: Check
+  fields:
+    name: Validate
+  routing:
+    success: ../Respond
+- type: Reflector
+  fields:
+    name: Respond

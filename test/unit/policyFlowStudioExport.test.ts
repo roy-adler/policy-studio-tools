@@ -128,7 +128,7 @@ describe('start filter resolution — line-parser fallback for malformed YAML', 
       '',
     ].join('\n');
     const { circuits, error } = parsePolicyYaml(content);
-    expect(error).toBe('Malformed YAML');
+    expect(error).toMatch(/^Malformed YAML: Missing closing "quote/);
     expect(circuits[0].name).toBe('Broken');
     expect(circuits[0].startFilter).toBe('A');
     expect(circuits[0].filters.map((f) => [f.name, f.successNode])).toEqual([

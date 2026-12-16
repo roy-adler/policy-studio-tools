@@ -481,9 +481,9 @@ describe('edge routing — links back up to an earlier layer', () => {
     const graph = buildFlowGraph(circuits[0], content);
     const layout = layoutFlowGraph(graph);
 
-    expect(graph.edges.filter((e) => e.from === 'Set Response Status')).toEqual([
-      { from: 'Set Response Status', to: 'Set HTTP 403', kind: 'success', dangling: false },
-    ]);
+    const outgoing = graph.edges.filter((e) => e.from === 'Set Response Status');
+    expect(outgoing).toHaveLength(1);
+    expect(outgoing[0]).toMatchObject({ to: 'Set HTTP 403', kind: 'success', dangling: false });
     // Log token validity sits below Set Response Status and links back up to it.
     expect(layout.positions.get('Set Response Status')?.layer).toBe(1);
     expect(layout.positions.get('Log token validity')?.layer).toBe(2);
@@ -516,6 +516,25 @@ describe('edge routing — links back up to an earlier layer', () => {
     expect(beforeEndY).toBeLessThan(to.y);
     expect(endX).toBeGreaterThan(to.x);
     expect(endX).toBeLessThan(to.x + 180);
+  });
+
+  it('gives every back edge its own lane, parallel success/failure pairs included', () => {
+    const positions = { A: { x: 32, y: 32 }, B: { x: 32, y: 160 }, C: { x: 32, y: 288 } };
+    const { edges, extraWidth } = routeFlowEdges(
+      [
+        { from: 'B', to: 'A', kind: 'success', dangling: false },
+        { from: 'B', to: 'A', kind: 'failure', dangling: false },
+        { from: 'C', to: 'A', kind: 'success', dangling: false },
+      ],
+      positions,
+    );
+    const laneOf = (d: string) => {
+      const xs = d.match(/-?\d+(\.\d+)?/g)!.map(Number).filter((_, i) => i % 2 === 0);
+      return Math.max(...xs);
+    };
+    const lanes = edges.map((e) => laneOf(e.path!));
+    expect(new Set(lanes).size).toBe(3);
+    expect(32 + 180 + 32 + extraWidth).toBeGreaterThan(Math.max(...lanes));
   });
 
   it('routes a same-layer edge through the gap below into the target bottom', () => {

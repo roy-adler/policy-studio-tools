@@ -86,7 +86,7 @@ children:
 
     const parsed = parsePolicyYaml(content);
 
-    expect(parsed.error).toBe('Malformed YAML');
+    expect(parsed.error).toMatch(/^Malformed YAML: Missing closing "quote/);
     expect(parsed.circuits).toHaveLength(1);
     expect(parsed.circuits[0].name).toBe('BrokenPolicy');
   });
@@ -147,7 +147,7 @@ children:
 
     const parsed = parsePolicyYaml(content);
 
-    expect(parsed.error).toBe('Malformed YAML');
+    expect(parsed.error).toMatch(/^Malformed YAML: Missing closing "quote/);
   });
 });
 

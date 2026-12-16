@@ -72,11 +72,34 @@ As a Policy Studio developer, I want to see a policy's filters and their success
 - **Single filter, no links:** One node, marked as start and terminal.
 - **Filter with failure path but no success path (or vice versa):** Render present edges only; absence of a success edge marks a terminal node — not an error by itself.
 - **Success and failure pointing to the same filter:** Two parallel edges (green and red), both visible and distinguishable.
-- **Loops within the policy** (filter links forming a cycle): Render normally; layout must not hang; no cycle warning required in v1.
+- **Loops within the policy** (filter links forming a cycle): Render normally; layout must not hang. Links back up are routed around the right side of the nodes; a filter linking to itself gets a loop arrow. The loop is reported as a problem (see Faulty policies).
 - **Duplicate circuit names:** Disambiguate via quick pick before opening (same rule as jump-to-circuit — never silently pick one).
 - **Unknown filter type:** Render as generic node with the raw type string in the tooltip; never fail parsing because a type is unrecognized.
-- **Malformed circuit definition (invalid YAML/XML):** Show parse error state in the panel with file path; do not crash the extension host.
+- **Malformed circuit definition (invalid YAML/XML):** Show parse error state in the panel with file path; do not crash the extension host. When the tolerant line parser can still read the circuit, render it anyway with the parse error as a problem. A `FilterCircuit` YAML file that cannot be read at all is still listed in the policy tree (under its file name) as faulty.
 - **File deleted while panel open:** Show stale-state banner with option to close or retry.
+
+## Faulty policies
+
+Policies with problems must stay viewable, so they can be found and fixed. Problems are computed by pure logic in `src/features/policyFlowView/policyProblems.ts` (`diagnoseCircuit`, `diagnosePolicyCalls`, `diagnoseProjects`) from the shared domain model, so YAML and XML behave the same.
+
+| Problem | Severity | Flagged filters |
+|---------|----------|-----------------|
+| File is not valid YAML/XML (`parse-error`) | error | — |
+| No start filter (`no-start`) | error | — |
+| Start filter does not exist (`start-missing`) | error | — |
+| Success/failure path to a filter that does not exist (`dangling-link`) | error | the linking filter |
+| Several filters with the same name (`duplicate-filter`) | error | each duplicate (rendered as its own node, id `name#2`…) |
+| Loop with no way out: every filter in it has both paths and all stay in the loop (`endless-loop`) | error | the loop |
+| Policies calling each other in a circle, directly or through others, or a policy calling itself (`policy-call-cycle`) | error | the filter making the call |
+| Loop in the success/failure paths that has a way out (`filter-loop`) | warning | the loop |
+| Filter not reachable from the start (`unreachable`) | warning | the unreachable filters |
+| Call to a policy that is not in the project (`missing-policy-ref`) | warning | the calling filter |
+| Policy without filters (`empty-policy`) | warning | — |
+
+Policy calls are matched by policy name (case-insensitive), like jump-to-circuit.
+
+- **Flow view:** a collapsible problems list under the header (`✖ N errors ⚠ M warnings`), opened when the policy or its problems change; clicking an entry highlights and centres the filters involved. Filters with a problem get a red (error) or yellow (warning) border and a ✖/⚠ mark, with the messages in the tooltip. Loop edges are drawn thicker.
+- **Policy tree:** a faulty policy shows ✖ (has errors) or ⚠ (warnings only) instead of its icon, with the messages in the tooltip; folders show how many policies below them have problems; a ⚠ toggle in the tree header shows only policies with problems. Saving the open policy updates its marks.
 
 ## Acceptance Criteria
 
@@ -92,6 +115,7 @@ As a Policy Studio developer, I want to see a policy's filters and their success
 - [ ] The view never writes to policy files.
 - [ ] Unit tests cover flow model extraction (nodes, success edges, failure edges, start filter), reachability analysis, and dangling-link detection — independent of the webview.
 - [ ] Integration test (or documented manual test) verifies the panel opens for a fixture circuit and click-to-navigate works.
+- [ ] Policies with circular calls, loops, broken success/failure paths, missing start filters or invalid YAML still open in the flow view with their problems listed, and are marked ✖/⚠ in the policy tree (fixture `faulty/`).
 - [ ] A header search box highlights filter nodes whose name, type, or referenced circuit matches the query, dims the rest (and edges that touch no match), and shows `N of M filters`.
 
 ### Non-goals (v1)
@@ -117,6 +141,7 @@ fixture.
 - `test/fixtures/policy-flow/axway-es/` — Axway YAML entity-store dialect (`fields.start`, `successNode`, `failureNode`).
 - `test/fixtures/policy-flow/list-routing/` — primary exported dialect: list-style `children` (`- type: …`), `fields.start` with `./` refs, and `routing.success` / `routing.failure` (including `../` refs).
 - `test/fixtures/policy-flow/studio-export/` — realistic export layout mirroring the example repo (`NAME/NAME_YAML/Policies/<folder>/…` with `_parent.yaml` containers): quoted `./` start refs, start on the next line, quoted keys, `logging:` blocks with `success:`/`failure:` messages, filters with their own nested `children:`, and CRLF line endings (inline). Also drives the policy tree tests.
+- `test/fixtures/policy-flow/faulty/` — one policy per problem: `Loops/` (Ping ⇄ Pong circular calls, Self Call, Retry Loop with a way out, Endless Loop without one), `Broken/` (Start Missing, No Start, Dangling Paths + unreachable filter, Duplicate Names, Calls Missing, Half Broken (invalid YAML still readable), Not Valid (unreadable)), `Good/Healthy` (no problems).
 - `test/fixtures/policy-flow/large/` — generated policy with 100+ filters for performance smoke test (may be gitignored and generated in CI).
 
 ### YAML flow-link dialects

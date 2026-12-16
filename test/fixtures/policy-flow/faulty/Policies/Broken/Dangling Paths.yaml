@@ -1,0 +1,17 @@
+type: FilterCircuit
+fields:
+  name: Dangling Paths
+  start: ./Validate
+children:
+- type: Check
+  fields:
+    name: Validate
+  routing:
+    success: ../Respond
+    failure: ../Ghost Handler
+- type: Reflector
+  fields:
+    name: Respond
+- type: AlertFilter
+  fields:
+    name: Leftover

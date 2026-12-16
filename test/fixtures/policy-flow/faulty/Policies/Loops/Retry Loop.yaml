@@ -1,0 +1,19 @@
+type: FilterCircuit
+fields:
+  name: Retry Loop
+  start: ./Call Backend
+children:
+- type: ConnectToURLFilter
+  fields:
+    name: Call Backend
+  routing:
+    success: ../Respond
+    failure: ../Wait
+- type: Pause
+  fields:
+    name: Wait
+  routing:
+    success: ../Call Backend
+- type: Reflector
+  fields:
+    name: Respond

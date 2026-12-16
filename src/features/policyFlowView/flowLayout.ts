@@ -82,7 +82,8 @@ interface Point {
 
 /**
  * Adds an SVG `path` to every edge whose ends are placed. Edges that run back
- * up share no lane: each gets its own vertical lane right of the graph, and
+ * up share no lane: each gets its own vertical lane right of the graph
+ * (parallel success/failure pairs too, so lanes never overlap), and
  * `extraWidth` is the room those lanes need beyond the layout's width.
  */
 export function routeFlowEdges(
@@ -102,11 +103,7 @@ export function routeFlowEdges(
     );
     let laneX = 0;
     if (to.y < from.y || edge.from === edge.to) {
-      // A failure edge parallel to a success edge reuses its lane (shifted).
-      const sharesLane = hasSibling && edge.kind === 'failure';
-      if (!sharesLane || lanes === 0) {
-        lanes += 1;
-      }
+      lanes += 1;
       laneX = rightmost + BACK_EDGE_LANE_OFFSET + (lanes - 1) * BACK_EDGE_LANE_SPACING;
     }
     return { ...edge, path: routeFlowEdge(from, to, edge.kind, hasSibling, laneX) };
@@ -165,12 +162,11 @@ export function routeFlowEdge(
 
   const x2 = to.x + NODE_WIDTH / 2 + 28 + shift;
   const above = to.y - VERTICAL_GAP * 0.3 - shift / 2;
-  const lane = laneX + shift;
   return roundedPath([
     { x: x1, y: y1 },
     { x: x1, y: below },
-    { x: lane, y: below },
-    { x: lane, y: above },
+    { x: laneX, y: below },
+    { x: laneX, y: above },
     { x: x2, y: above },
     { x: x2, y: to.y },
   ]);

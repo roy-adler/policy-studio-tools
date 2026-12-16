@@ -1,6 +1,6 @@
 import type { ParsedCircuit, ParsedFilter } from './types';
 import { normalizeFilterNodeRef } from './textUtils';
-import { declaresNonCircuitType, parseYamlEsDocuments } from './yamlEsDocumentParser';
+import { declaresNonCircuitType, firstYamlError, parseYamlEsDocuments } from './yamlEsDocumentParser';
 
 function readScalarBlock(lines: string[], startIndex: number): { value: string; endIndex: number } {
   const firstLine = lines[startIndex]?.trim() ?? '';
@@ -381,6 +381,10 @@ function isMalformedYaml(content: string): boolean {
   return false;
 }
 
+function malformedMessage(detail: string | undefined): string {
+  return detail ? `Malformed YAML: ${detail}` : 'Malformed YAML';
+}
+
 export function parsePolicyYaml(content: string): { circuits: ParsedCircuit[]; error?: string } {
   try {
     const fromDocument = parseYamlEsDocuments(content);
@@ -392,17 +396,21 @@ export function parsePolicyYaml(content: string): { circuits: ParsedCircuit[]; e
       // libraries): not a policy, never guess one from its `name:`.
       return { circuits: [] };
     }
-    const malformed = isMalformedYaml(content);
+    // Not valid YAML: the tolerant line parser still reads what it can, so a
+    // broken policy stays viewable, but the error is reported with it.
+    const malformed =
+      (fromDocument === undefined ? malformedMessage(firstYamlError(content)) : undefined) ??
+      (isMalformedYaml(content) ? 'Malformed YAML' : undefined);
     const yamlEs = parseYamlEsPolicy(content);
     if (yamlEs.length > 0) {
-      return { circuits: yamlEs, error: malformed ? 'Malformed YAML' : undefined };
+      return { circuits: yamlEs, error: malformed };
     }
     const legacy = parseLegacyYamlPolicy(content);
     if (legacy.length > 0) {
-      return { circuits: legacy, error: malformed ? 'Malformed YAML' : undefined };
+      return { circuits: legacy, error: malformed };
     }
     if (malformed) {
-      return { circuits: [], error: 'Malformed YAML' };
+      return { circuits: [], error: malformed };
     }
     return { circuits: legacy };
   } catch (error) {

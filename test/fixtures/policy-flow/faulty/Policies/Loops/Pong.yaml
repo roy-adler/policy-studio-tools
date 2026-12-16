@@ -1,0 +1,9 @@
+type: FilterCircuit
+fields:
+  name: Pong
+  start: ./Call Ping
+children:
+- type: CircuitDelegateFilter
+  fields:
+    name: Call Ping
+    circuit: /Policies/Loops/Ping

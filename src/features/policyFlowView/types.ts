@@ -1,4 +1,5 @@
 import type { TextRange } from '../circuitSearch/types';
+import type { PolicyProblem, PolicyProblemSeverity } from './policyProblems';
 
 export type FlowEdgeKind = 'success' | 'failure';
 
@@ -17,6 +18,10 @@ export interface FlowNode {
   /** Circuit referenced by this filter (delegation filters). */
   circuitRef?: string;
   range?: TextRange;
+  /** Worst severity among the problems that involve this filter. */
+  problemSeverity?: PolicyProblemSeverity;
+  /** Messages of the problems that involve this filter. */
+  problems?: string[];
 }
 
 export interface FlowEdge {
@@ -27,6 +32,8 @@ export interface FlowEdge {
   dangling: boolean;
   /** SVG path in canvas coordinates, set once the graph is laid out. */
   path?: string;
+  /** Both ends are part of the same loop in the flow. */
+  inLoop?: boolean;
 }
 
 export interface PolicyFlowGraph {
@@ -34,6 +41,8 @@ export interface PolicyFlowGraph {
   nodes: FlowNode[];
   edges: FlowEdge[];
   warnings: string[];
+  /** Everything wrong with this policy, errors first. */
+  problems: PolicyProblem[];
 }
 
 export interface FlowNodePosition {
