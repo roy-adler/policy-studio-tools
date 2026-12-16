@@ -327,22 +327,14 @@ export function getFlowPanelHtml(nonce: string): string {
         const to = positions[edge.to];
         if (!from || !to) continue;
 
-        // Offset parallel success/failure edges between the same pair.
-        const hasSibling = data.edges.some(
-          (other) => other !== edge && other.from === edge.from && other.to === edge.to
-        );
-        const dx = hasSibling ? (edge.kind === 'success' ? -10 : 10) : 0;
-
-        const x1 = from.x + NODE_W / 2 + dx;
-        const y1 = from.y + NODE_H;
-        const x2 = to.x + NODE_W / 2 + dx;
-        const y2 = to.y;
-        const midY = (y1 + y2) / 2;
+        // Geometry comes from routeFlowEdge (flowLayout.ts): forward edges go
+        // bottom-to-top, edges back up enter the target from its right side.
+        if (!edge.path) continue;
 
         const path = el('path', {
           'data-from': edge.from,
           'data-to': edge.to,
-          d: 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + midY + ', ' + x2 + ' ' + midY + ', ' + x2 + ' ' + y2,
+          d: edge.path,
           class: 'edge ' + edge.kind + (edge.dangling ? ' dangling' : ''),
           'marker-end': 'url(#arrow-' + edge.kind + ')',
         }, viewport);

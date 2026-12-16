@@ -1,0 +1,46 @@
+---
+type: FilterCircuit
+fields:
+  name: Token Check
+  start: ./Retrieve LTPA Token
+children:
+- type: AttributeExtractXPathFilter
+  fields:
+    name: Retrieve LTPA Token
+  routing:
+    success: ../Validate Ltpa Token
+    failure: ../Set Response Status
+- type: ValidateLtpaTokenFilter
+  fields:
+    name: Validate Ltpa Token
+  routing:
+    success: ../Log token validity
+- type: TraceFilter
+  fields:
+    traceMsg: 'Token for user ${ltpa.token.user} is valid'
+    traceLevel: 3
+    name: Log token validity
+  routing:
+    success: ../Set Response Status
+  logging:
+    fatal: 'Error while tracing the message properties. Error: ${circuit.exception}'
+    failure: Failed to trace the message properties
+    success: Traced the message properties
+- type: SetResponseStatusFilter
+  fields:
+    responseStatus: 3
+    name: Set Response Status
+  routing:
+    success: ../Set HTTP 403
+  logging:
+    fatal: 'SetResponseStatusFilter error. Error: ${circuit.exception}'
+    failure: Failed to set the response status
+    success: Successfully set the response status
+- type: SetHTTPStatusCode
+  fields:
+    httpResponseStatus: 403
+    name: Set HTTP 403
+  logging:
+    fatal: 'Error occurred while setting the HTTP status code. Error: ${circuit.exception}'
+    failure: Failed to set the HTTP status code
+    success: Successfully set the HTTP status code
