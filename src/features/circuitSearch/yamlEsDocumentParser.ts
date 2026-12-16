@@ -45,6 +45,21 @@ export function parseYamlEsDocuments(content: string): ParsedCircuit[] | undefin
   return circuits;
 }
 
+/** The first YAML syntax error in the content (one line), or undefined when it is valid YAML. */
+export function firstYamlError(content: string): string | undefined {
+  try {
+    for (const document of parseAllDocuments(content, { prettyErrors: true })) {
+      const error = document.errors[0];
+      if (error) {
+        return error.message.split('\n')[0].trim();
+      }
+    }
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message.split('\n')[0] : 'YAML parse error';
+  }
+}
+
 /** True when the document declares an entity type other than FilterCircuit. */
 export function declaresNonCircuitType(content: string): boolean {
   try {

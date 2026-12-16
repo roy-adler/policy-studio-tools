@@ -1,0 +1,9 @@
+type: FilterCircuit
+fields:
+  name: Self Call
+  start: ./Call Myself
+children:
+- type: CircuitDelegateFilter
+  fields:
+    name: Call Myself
+    circuit: /Policies/Loops/Self Call
