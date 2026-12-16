@@ -1,6 +1,8 @@
+import { flowNodeWidth, MIN_NODE_WIDTH } from './nodeSize';
 import type { FlowEdge, FlowLayout, FlowNodePosition, PolicyFlowGraph } from './types';
 
-export const NODE_WIDTH = 180;
+/** Default box width; each box is widened to fit its filter name (nodeSize.ts). */
+export const NODE_WIDTH = MIN_NODE_WIDTH;
 export const NODE_HEIGHT = 56;
 const HORIZONTAL_GAP = 48;
 const VERTICAL_GAP = 72;
@@ -11,6 +13,7 @@ const MARGIN = 32;
  * node is placed one layer below its earliest predecessor (BFS depth). Nodes
  * not connected to the start (unreachable filters, or every node when there is
  * no start) are appended on layers below the connected flow.
+ * Each box is as wide as its filter name needs, so names are never cut off.
  */
 export function layoutFlowGraph(graph: PolicyFlowGraph): FlowLayout {
   const layerByNode = new Map<string, number>();
@@ -47,19 +50,23 @@ export function layoutFlowGraph(graph: PolicyFlowGraph): FlowLayout {
     nodesPerLayer.set(layer, bucket);
   }
 
+  const widthByNode = new Map(graph.nodes.map((node) => [node.id, flowNodeWidth(node)]));
   const positions = new Map<string, FlowNodePosition>();
   let maxRowWidth = 0;
   for (const [layer, ids] of nodesPerLayer) {
-    const rowWidth = ids.length * NODE_WIDTH + (ids.length - 1) * HORIZONTAL_GAP;
-    maxRowWidth = Math.max(maxRowWidth, rowWidth);
+    let x = MARGIN;
     ids.forEach((id, index) => {
+      const width = widthByNode.get(id) ?? NODE_WIDTH;
       positions.set(id, {
         layer,
         index,
-        x: MARGIN + index * (NODE_WIDTH + HORIZONTAL_GAP),
+        x,
         y: MARGIN + layer * (NODE_HEIGHT + VERTICAL_GAP),
+        width,
       });
+      x += width + HORIZONTAL_GAP;
     });
+    maxRowWidth = Math.max(maxRowWidth, x - HORIZONTAL_GAP - MARGIN);
   }
 
   const layerCount = nodesPerLayer.size > 0 ? Math.max(...nodesPerLayer.keys()) + 1 : 0;
@@ -80,6 +87,15 @@ interface Point {
   y: number;
 }
 
+/** Top-left corner of a filter box, and its width (NODE_WIDTH when left out). */
+export interface NodeBox extends Point {
+  width?: number;
+}
+
+function widthOf(box: NodeBox): number {
+  return box.width ?? NODE_WIDTH;
+}
+
 /**
  * Adds an SVG `path` to every edge whose ends are placed. Edges that run back
  * up share no lane: each gets its own vertical lane right of the graph
@@ -88,9 +104,9 @@ interface Point {
  */
 export function routeFlowEdges(
   edges: FlowEdge[],
-  positions: Record<string, Point>,
+  positions: Record<string, NodeBox>,
 ): { edges: FlowEdge[]; extraWidth: number } {
-  const rightmost = Math.max(0, ...Object.values(positions).map((p) => p.x + NODE_WIDTH));
+  const rightmost = Math.max(0, ...Object.values(positions).map((p) => p.x + widthOf(p)));
   let lanes = 0;
   const routed = edges.map((edge) => {
     const from = positions[edge.from];
@@ -129,29 +145,29 @@ export function routeFlowEdges(
  *   Both ends are shifted off-centre so they don't sit on forward edges.
  */
 export function routeFlowEdge(
-  from: Point,
-  to: Point,
+  from: NodeBox,
+  to: NodeBox,
   kind: 'success' | 'failure',
   hasParallelSibling: boolean,
   laneX: number,
 ): string {
   if (to.y > from.y) {
     const dx = hasParallelSibling ? (kind === 'success' ? -10 : 10) : 0;
-    const x1 = from.x + NODE_WIDTH / 2 + dx;
+    const x1 = from.x + widthOf(from) / 2 + dx;
     const y1 = from.y + NODE_HEIGHT;
-    const x2 = to.x + NODE_WIDTH / 2 + dx;
+    const x2 = to.x + widthOf(to) / 2 + dx;
     const y2 = to.y;
     const midY = (y1 + y2) / 2;
     return `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
   }
 
   const shift = hasParallelSibling && kind === 'failure' ? 12 : 0;
-  const x1 = from.x + NODE_WIDTH / 2 + 28 + shift;
+  const x1 = from.x + widthOf(from) / 2 + 28 + shift;
   const y1 = from.y + NODE_HEIGHT;
   const below = y1 + VERTICAL_GAP * 0.3 + shift / 2;
 
   if (to.y === from.y && to.x !== from.x) {
-    const x2 = to.x + NODE_WIDTH / 2 - 28 + shift;
+    const x2 = to.x + widthOf(to) / 2 - 28 + shift;
     return roundedPath([
       { x: x1, y: y1 },
       { x: x1, y: below },
@@ -160,7 +176,7 @@ export function routeFlowEdge(
     ]);
   }
 
-  const x2 = to.x + NODE_WIDTH / 2 + 28 + shift;
+  const x2 = to.x + widthOf(to) / 2 + 28 + shift;
   const above = to.y - VERTICAL_GAP * 0.3 - shift / 2;
   return roundedPath([
     { x: x1, y: y1 },

@@ -253,6 +253,16 @@ export function getFlowPanelHtml(nonce: string): string {
     const vscode = acquireVsCodeApi();
     const NODE_W = 180;
     const NODE_H = 56;
+
+    /** Squeezes an SVG text horizontally when it is wider than \`room\`. */
+    function fitText(textEl, room) {
+      let length = 0;
+      try { length = textEl.getComputedTextLength(); } catch { return; }
+      if (length > room && room > 0) {
+        textEl.setAttribute('textLength', String(room));
+        textEl.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+      }
+    }
     const SVG_NS = 'http://www.w3.org/2000/svg';
 
     const viewport = document.getElementById('viewport');
@@ -405,10 +415,12 @@ export function getFlowPanelHtml(nonce: string): string {
           [node.name, node.filterType || '', node.circuitRef || ''].join(' ').toLowerCase()
         );
 
-        el('rect', { width: NODE_W, height: NODE_H, rx: 6 }, group);
+        // Each box is sized to its filter name by the layout (nodeSize.ts).
+        const w = pos.width || NODE_W;
+        el('rect', { width: w, height: NODE_H, rx: 6 }, group);
 
         const name = el('text', { x: 10, y: 22 }, group);
-        name.textContent = node.name.length > 24 ? node.name.slice(0, 23) + '…' : node.name;
+        name.textContent = node.name;
 
         const typeText = el('text', { x: 10, y: 40, class: 'type' }, group);
         typeText.textContent = node.missing
@@ -416,18 +428,18 @@ export function getFlowPanelHtml(nonce: string): string {
           : (node.filterType || 'Filter') + (!node.reachable ? ' · unreachable' : '');
 
         if (node.isStart) {
-          const badge = el('text', { x: NODE_W - 42, y: 16, class: 'badge' }, group);
+          const badge = el('text', { x: w - 42, y: 16, class: 'badge' }, group);
           badge.textContent = 'START';
         }
 
         if (node.problemSeverity) {
-          const mark = el('text', { x: NODE_W - 16, y: node.isStart ? 34 : 18, class: 'problem-badge' }, group);
+          const mark = el('text', { x: w - 16, y: node.isStart ? 34 : 18, class: 'problem-badge' }, group);
           mark.textContent = node.problemSeverity === 'error' ? '✖' : '⚠';
         }
 
         if (node.isTerminal && !node.missing) {
           el('line', {
-            x1: 24, y1: NODE_H + 6, x2: NODE_W - 24, y2: NODE_H + 6,
+            x1: 24, y1: NODE_H + 6, x2: w - 24, y2: NODE_H + 6,
             class: 'terminal-bar',
           }, group);
         }
@@ -435,11 +447,18 @@ export function getFlowPanelHtml(nonce: string): string {
         if (node.circuitRef) {
           const ref = el('text', { x: 10, y: 52, class: 'ref-link' }, group);
           ref.textContent = '↗ Open ' + node.circuitRef;
+          fitText(ref, w - 20);
           ref.addEventListener('click', (e) => {
             e.stopPropagation();
             vscode.postMessage({ type: 'openCircuit', circuitName: node.circuitRef });
           });
         }
+
+        // The layout estimates text widths; if a name (or a very long one past
+        // the widest box) still doesn't fit, squeeze it rather than cut it off.
+        const nameRoom = w - 20 - (node.isStart ? 46 : node.problemSeverity ? 22 : 0);
+        fitText(name, nameRoom);
+        fitText(typeText, w - 20 - (node.isStart && node.problemSeverity ? 22 : 0));
 
         const tooltip = document.createElementNS(SVG_NS, 'title');
         tooltip.textContent = node.missing
