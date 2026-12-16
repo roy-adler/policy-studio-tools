@@ -51,6 +51,8 @@ export interface FlowNodePosition {
   index: number;
   x: number;
   y: number;
+  /** Box width, sized to the filter's name. */
+  width: number;
 }
 
 export interface FlowLayout {

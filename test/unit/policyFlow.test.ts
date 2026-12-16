@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { parsePolicyYaml } from '../../src/features/circuitSearch/yamlPolicyParser';
 import { buildFlowGraph } from '../../src/features/policyFlowView/flowGraph';
 import { layoutFlowGraph, routeFlowEdge, routeFlowEdges } from '../../src/features/policyFlowView/flowLayout';
-import type { PolicyFlowGraph } from '../../src/features/policyFlowView/types';
+import {
+  estimateTextWidth,
+  flowNodeWidth,
+  MAX_NODE_WIDTH,
+  MIN_NODE_WIDTH,
+} from '../../src/features/policyFlowView/nodeSize';
+import type { FlowNode, PolicyFlowGraph } from '../../src/features/policyFlowView/types';
 
 const fixturesDir = path.join(__dirname, '..', 'fixtures', 'policy-flow');
 
@@ -546,5 +552,67 @@ describe('edge routing — links back up to an earlier layer', () => {
   it('keeps forward edges bottom-to-top', () => {
     const d = routeFlowEdge({ x: 32, y: 32 }, { x: 260, y: 160 }, 'success', false, 0);
     expect(d).toBe('M 122 88 C 122 124, 350 124, 350 160');
+  });
+});
+
+describe('filter box widths', () => {
+  const node = (name: string, extra: Partial<FlowNode> = {}): FlowNode => ({
+    id: name,
+    name,
+    isStart: false,
+    isTerminal: false,
+    reachable: true,
+    missing: false,
+    ...extra,
+  });
+
+  it('keeps short names at the default width', () => {
+    expect(flowNodeWidth(node('Validate'))).toBe(MIN_NODE_WIDTH);
+  });
+
+  it('widens boxes so long names fit, and more with the START badge', () => {
+    const name = 'Set Response Status for invalid OAuth token';
+    const plain = flowNodeWidth(node(name));
+    expect(plain).toBeGreaterThan(MIN_NODE_WIDTH);
+    expect(plain).toBeGreaterThanOrEqual(estimateTextWidth(name, 12) + 20);
+    expect(flowNodeWidth(node(name, { isStart: true }))).toBeGreaterThan(plain);
+  });
+
+  it('caps the width for extremely long names', () => {
+    expect(flowNodeWidth(node('x'.repeat(300)))).toBe(MAX_NODE_WIDTH);
+  });
+
+  it('lays out a row with mixed widths without overlap and routes edges from box centres', () => {
+    const long = 'Check whether the client certificate is trusted';
+    const circuit = {
+      name: 'Wide',
+      startOffset: 0,
+      endOffset: 0,
+      startFilter: 'A',
+      filters: ['A', long, 'C', 'D'].map((name) => ({
+        name,
+        startOffset: 0,
+        endOffset: 0,
+        attributes: [],
+        referencedCircuits: [],
+        content: '',
+        ...(name === 'A' ? { successNode: long, failureNode: 'C' } : {}),
+        ...(name === long ? { successNode: 'D' } : {}),
+      })),
+    };
+    const graph = buildFlowGraph(circuit, '');
+    const layout = layoutFlowGraph(graph);
+    const wide = layout.positions.get(long)!;
+    const c = layout.positions.get('C')!;
+    expect(wide.layer).toBe(c.layer);
+    expect(wide.width).toBeGreaterThan(MIN_NODE_WIDTH);
+    expect(c.x).toBeGreaterThanOrEqual(wide.x + wide.width);
+    expect(layout.width).toBeGreaterThanOrEqual(c.x + c.width);
+
+    const positions = Object.fromEntries([...layout.positions].map(([id, p]) => [id, p]));
+    const { edges } = routeFlowEdges(graph.edges, positions);
+    const down = edges.find((e) => e.from === long && e.to === 'D')!;
+    const startX = Number(down.path!.split(' ')[1]);
+    expect(startX).toBe(wide.x + wide.width / 2);
   });
 });

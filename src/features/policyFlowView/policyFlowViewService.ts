@@ -392,9 +392,9 @@ export class PolicyFlowViewService {
       );
     }
 
-    const positions: Record<string, { x: number; y: number }> = {};
+    const positions: Record<string, { x: number; y: number; width: number }> = {};
     for (const [id, position] of layout.positions) {
-      positions[id] = { x: position.x, y: position.y };
+      positions[id] = { x: position.x, y: position.y, width: position.width };
     }
 
     const routed = routeFlowEdges(graph.edges, positions);
