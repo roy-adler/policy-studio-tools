@@ -1,0 +1,17 @@
+type: FilterCircuit
+fields:
+  name: Endless Loop
+  start: ./Tick
+children:
+- type: TrueFilter
+  fields:
+    name: Tick
+  routing:
+    success: ../Tock
+    failure: ../Tock
+- type: TrueFilter
+  fields:
+    name: Tock
+  routing:
+    success: ../Tick
+    failure: ../Tick

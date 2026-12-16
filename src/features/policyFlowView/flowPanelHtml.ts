@@ -144,6 +144,38 @@ export function getFlowPanelHtml(nonce: string): string {
     .edge.failure { stroke: var(--failure-color); stroke-dasharray: 7 4; }
     .edge.dangling { opacity: 0.7; }
     .edge { stroke-width: 2; fill: none; }
+    .node.problem-error rect { stroke: var(--vscode-errorForeground, #f14c4c); stroke-width: 2.5; }
+    .node.problem-warning rect { stroke: var(--vscode-editorWarning-foreground, #cca700); stroke-width: 2.5; }
+    .node .problem-badge { font-size: 13px; font-weight: 700; }
+    .node.problem-error .problem-badge { fill: var(--vscode-errorForeground, #f14c4c); }
+    .node.problem-warning .problem-badge { fill: var(--vscode-editorWarning-foreground, #cca700); }
+    .node.problem-focus rect { stroke: var(--vscode-focusBorder, #0969da); stroke-width: 4; }
+    .edge.loop { stroke-width: 2.5; }
+    #problems {
+      display: none;
+      flex: none;
+      max-height: 30vh;
+      overflow: auto;
+      font-size: 12px;
+      border-bottom: 1px solid var(--vscode-panel-border);
+      background: var(--vscode-editorWidget-background, transparent);
+    }
+    #problems-head {
+      display: flex; gap: 10px; align-items: center;
+      padding: 5px 12px; cursor: pointer; user-select: none; font-weight: 600;
+    }
+    #problems.collapsed #problems-list { display: none; }
+    #problems-list { list-style: none; margin: 0; padding: 0 0 4px; }
+    #problems-list li { padding: 3px 12px 3px 28px; cursor: pointer; display: flex; gap: 6px; }
+    #problems-list li:hover { background: var(--vscode-list-hoverBackground); }
+    .sev-error { color: var(--vscode-errorForeground, #f14c4c); }
+    .sev-warning { color: var(--vscode-editorWarning-foreground, #cca700); }
+    #tree .icon.sev-error, #tree .icon.sev-warning { opacity: 1; }
+    #tree .count { margin-left: auto; font-size: 10px; padding: 0 5px; border-radius: 8px; flex: none;
+      background: var(--vscode-badge-background); color: var(--vscode-badge-foreground); }
+    #tree .count.sev-error { background: var(--vscode-errorForeground, #f14c4c); color: var(--vscode-editor-background, #fff); }
+    #tree .count.sev-warning { background: var(--vscode-editorWarning-foreground, #cca700); color: var(--vscode-editor-background, #000); }
+    .icon-button.active { background: var(--vscode-toolbar-activeBackground, rgba(128,128,128,0.35)); border-color: var(--vscode-focusBorder); }
     .terminal-bar { stroke: var(--vscode-foreground); stroke-width: 3; opacity: 0.6; }
     footer {
       flex: none;
@@ -163,12 +195,14 @@ export function getFlowPanelHtml(nonce: string): string {
     .legend-box.start { border-color: var(--vscode-focusBorder, #0969da); border-width: 2px; }
     .legend-box.missing { border-color: var(--failure-color); border-style: dashed; }
     .legend-box.unreachable { border-color: var(--vscode-panel-border); opacity: 0.5; }
+    .legend-box.problem { border-color: var(--vscode-errorForeground, #f14c4c); border-width: 2px; }
   </style>
 </head>
 <body>
   <aside id="tree-pane" aria-label="Policies">
     <div class="tree-head">
       <span class="tree-title">Policies</span>
+      <button class="icon-button" id="tree-faulty" title="Show only policies with problems" aria-pressed="false">&#x26a0;</button>
       <button class="icon-button" id="tree-refresh" title="Reload policies">&#x21bb;</button>
       <button class="icon-button" id="tree-hide" title="Hide policy tree">&laquo;</button>
     </div>
@@ -188,6 +222,10 @@ export function getFlowPanelHtml(nonce: string): string {
     <button id="fit">Fit to screen</button>
   </header>
   <div id="banner"></div>
+  <div id="problems" class="collapsed">
+    <div id="problems-head" role="button" tabindex="0" aria-expanded="false"></div>
+    <ul id="problems-list"></ul>
+  </div>
   <div id="empty"></div>
   <div id="canvas">
     <svg id="svg">
@@ -208,6 +246,7 @@ export function getFlowPanelHtml(nonce: string): string {
     <span class="legend-item"><span class="legend-box start"></span>Start filter</span>
     <span class="legend-item"><span class="legend-box missing"></span>Missing target</span>
     <span class="legend-item"><span class="legend-box unreachable"></span>Unreachable</span>
+    <span class="legend-item"><span class="legend-box problem"></span>Filter with a problem</span>
   </footer>
   </div>
   <script nonce="${nonce}">
@@ -302,6 +341,7 @@ export function getFlowPanelHtml(nonce: string): string {
         banner.style.display = 'none';
       }
 
+      renderProblems(data.noSelection ? [] : (data.problems || []));
       viewport.innerHTML = '';
 
       if (data.noSelection) {
@@ -319,7 +359,13 @@ export function getFlowPanelHtml(nonce: string): string {
       emptyEl.style.display = 'none';
 
       const positions = data.positions;
-      contentSize = { width: data.width, height: data.height };
+      // Links back up (loops) are routed to the right of the nodes: leave room for them.
+      const hasBackEdge = data.edges.some((edge) => {
+        const from = positions[edge.from];
+        const to = positions[edge.to];
+        return from && to && to.y <= from.y;
+      });
+      contentSize = { width: data.width + (hasBackEdge ? 110 : 0), height: data.height };
 
       // Edges below nodes.
       for (const edge of data.edges) {
@@ -333,21 +379,40 @@ export function getFlowPanelHtml(nonce: string): string {
         );
         const dx = hasSibling ? (edge.kind === 'success' ? -10 : 10) : 0;
 
-        const x1 = from.x + NODE_W / 2 + dx;
-        const y1 = from.y + NODE_H;
-        const x2 = to.x + NODE_W / 2 + dx;
-        const y2 = to.y;
-        const midY = (y1 + y2) / 2;
+        let d;
+        if (edge.from === edge.to) {
+          // Filter linking to itself: a loop on the right-hand side.
+          const sx = from.x + NODE_W;
+          const sy = from.y + NODE_H / 2 + (edge.kind === 'success' ? -10 : 10);
+          d = 'M ' + sx + ' ' + (sy - 8) + ' C ' + (sx + 50) + ' ' + (sy - 34) + ', ' + (sx + 50) + ' ' + (sy + 34) + ', ' + sx + ' ' + (sy + 8);
+        } else if (to.y <= from.y) {
+          // Link back up (a loop): route around the right side so it does not cross the nodes.
+          const offset = edge.kind === 'success' ? 0 : 14;
+          const x1 = from.x + NODE_W;
+          const y1 = from.y + NODE_H / 2 + (edge.kind === 'success' ? -6 : 6);
+          const x2 = to.x + NODE_W;
+          const y2 = to.y + NODE_H / 2 + (edge.kind === 'success' ? -6 : 6);
+          const bulge = Math.max(x1, x2) + 40 + offset + Math.min(80, Math.abs(y1 - y2) / 6);
+          d = 'M ' + x1 + ' ' + y1 + ' C ' + bulge + ' ' + y1 + ', ' + bulge + ' ' + y2 + ', ' + x2 + ' ' + y2;
+        } else {
+          const x1 = from.x + NODE_W / 2 + dx;
+          const y1 = from.y + NODE_H;
+          const x2 = to.x + NODE_W / 2 + dx;
+          const y2 = to.y;
+          const midY = (y1 + y2) / 2;
+          d = 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + midY + ', ' + x2 + ' ' + midY + ', ' + x2 + ' ' + y2;
+        }
 
         const path = el('path', {
           'data-from': edge.from,
           'data-to': edge.to,
-          d: 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + midY + ', ' + x2 + ' ' + midY + ', ' + x2 + ' ' + y2,
-          class: 'edge ' + edge.kind + (edge.dangling ? ' dangling' : ''),
+          d,
+          class: 'edge ' + edge.kind + (edge.dangling ? ' dangling' : '') + (edge.inLoop ? ' loop' : ''),
           'marker-end': 'url(#arrow-' + edge.kind + ')',
         }, viewport);
         const title = document.createElementNS(SVG_NS, 'title');
-        title.textContent = edge.kind === 'success' ? 'Success path' : 'Failure path';
+        title.textContent = (edge.kind === 'success' ? 'Success path' : 'Failure path') +
+          (edge.inLoop ? ' (part of a loop)' : '') + (edge.dangling ? ' to a missing filter' : '');
         path.appendChild(title);
       }
 
@@ -359,6 +424,7 @@ export function getFlowPanelHtml(nonce: string): string {
         if (node.isStart) classes.push('start');
         if (!node.reachable) classes.push('unreachable');
         if (node.missing) classes.push('missing');
+        if (node.problemSeverity) classes.push('problem-' + node.problemSeverity);
 
         const group = el('g', {
           'data-id': node.id,
@@ -385,6 +451,11 @@ export function getFlowPanelHtml(nonce: string): string {
           badge.textContent = 'START';
         }
 
+        if (node.problemSeverity) {
+          const mark = el('text', { x: NODE_W - 16, y: node.isStart ? 34 : 18, class: 'problem-badge' }, group);
+          mark.textContent = node.problemSeverity === 'error' ? '✖' : '⚠';
+        }
+
         if (node.isTerminal && !node.missing) {
           el('line', {
             x1: 24, y1: NODE_H + 6, x2: NODE_W - 24, y2: NODE_H + 6,
@@ -405,6 +476,9 @@ export function getFlowPanelHtml(nonce: string): string {
         tooltip.textContent = node.missing
           ? "Link target '" + node.name + "' is not defined in this circuit"
           : node.name + (node.filterType ? ' (' + node.filterType + ')' : '');
+        if (node.problems && node.problems.length > 0) {
+          tooltip.textContent += '\\n' + node.problems.map((m) => '• ' + m).join('\\n');
+        }
         group.appendChild(tooltip);
 
         if (!node.missing) {
@@ -421,6 +495,74 @@ export function getFlowPanelHtml(nonce: string): string {
         lastNodeKey = nodeKey;
         fitToScreen();
       }
+    }
+
+    // ---- Problems list -----------------------------------------------------
+    const problemsEl = document.getElementById('problems');
+    const problemsHead = document.getElementById('problems-head');
+    const problemsList = document.getElementById('problems-list');
+    let problemsKey = '';
+
+    function toggleProblems(open) {
+      problemsEl.classList.toggle('collapsed', !open);
+      problemsHead.setAttribute('aria-expanded', String(open));
+      problemsHead.querySelector('.chevron').textContent = open ? '▾' : '▸';
+    }
+    problemsHead.addEventListener('click', () => toggleProblems(problemsEl.classList.contains('collapsed')));
+    problemsHead.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); problemsHead.click(); }
+    });
+
+    function focusFilters(names) {
+      const wanted = new Set(names);
+      let first;
+      viewport.querySelectorAll('g.node').forEach((group) => {
+        const id = group.getAttribute('data-id') || '';
+        const name = id.replace(/#\\d+$/, '');
+        const hit = wanted.has(id) || wanted.has(name);
+        group.classList.toggle('problem-focus', hit);
+        if (hit && !first) first = group;
+      });
+      if (!first) return;
+      const box = first.getBBox();
+      const match = /translate\\(([-\\d.]+),([-\\d.]+)\\)/.exec(first.getAttribute('transform') || '');
+      if (!match) return;
+      const rect = canvas.getBoundingClientRect();
+      transform.x = rect.width / 2 - (Number(match[1]) + box.width / 2) * transform.scale;
+      transform.y = rect.height / 2 - (Number(match[2]) + box.height / 2) * transform.scale;
+      applyTransform();
+    }
+
+    function renderProblems(problems) {
+      if (problems.length === 0) {
+        problemsEl.style.display = 'none';
+        problemsKey = '';
+        return;
+      }
+      problemsEl.style.display = 'block';
+      const errors = problems.filter((p) => p.severity === 'error').length;
+      const warnings = problems.length - errors;
+      const parts = [];
+      if (errors) parts.push('<span class="sev-error">✖ ' + errors + ' error' + (errors === 1 ? '' : 's') + '</span>');
+      if (warnings) parts.push('<span class="sev-warning">⚠ ' + warnings + ' warning' + (warnings === 1 ? '' : 's') + '</span>');
+      problemsHead.innerHTML = '<span class="chevron">▸</span>' + parts.join('') +
+        '<span style="font-weight:400;opacity:0.7">This policy has problems. Click one to find it in the flow.</span>';
+      problemsList.innerHTML = '';
+      for (const problem of problems) {
+        const li = document.createElement('li');
+        const icon = document.createElement('span');
+        icon.className = 'sev-' + problem.severity;
+        icon.textContent = problem.severity === 'error' ? '✖' : '⚠';
+        const text = document.createElement('span');
+        text.textContent = problem.message;
+        li.append(icon, text);
+        li.addEventListener('click', () => focusFilters(problem.filters || []));
+        problemsList.appendChild(li);
+      }
+      // Open the list when the policy (or its set of problems) changes.
+      const key = current.projectId + '::' + current.circuitName + '::' + problems.map((p) => p.message).join('|');
+      toggleProblems(key !== problemsKey ? true : !problemsEl.classList.contains('collapsed'));
+      problemsKey = key;
     }
 
     const flowSearch = document.getElementById('flow-search');
@@ -455,10 +597,27 @@ export function getFlowPanelHtml(nonce: string): string {
     let treeData = [];
     let current = { projectId: '', circuitName: '', absolutePath: '' };
     let firstTree = !saved.expanded;
+    let onlyFaulty = !!saved.onlyFaulty;
+    const faultyButton = document.getElementById('tree-faulty');
 
     function saveState() {
-      vscode.setState({ expanded: Array.from(expanded), treeHidden: document.body.classList.contains('tree-collapsed') });
+      vscode.setState({
+        expanded: Array.from(expanded),
+        treeHidden: document.body.classList.contains('tree-collapsed'),
+        onlyFaulty,
+      });
     }
+
+    function setOnlyFaulty(value) {
+      onlyFaulty = value;
+      faultyButton.classList.toggle('active', value);
+      faultyButton.setAttribute('aria-pressed', String(value));
+      saveState();
+      renderTree();
+    }
+    faultyButton.addEventListener('click', () => setOnlyFaulty(!onlyFaulty));
+    faultyButton.classList.toggle('active', onlyFaulty);
+    faultyButton.setAttribute('aria-pressed', String(onlyFaulty));
 
     function setTreeHidden(hidden) {
       document.body.classList.toggle('tree-collapsed', hidden);
@@ -496,9 +655,21 @@ export function getFlowPanelHtml(nonce: string): string {
     }
 
     function matches(node, needle) {
-      if (!needle) return true;
-      if (node.kind === 'policy') return node.label.toLowerCase().indexOf(needle) !== -1;
+      if (!needle && !onlyFaulty) return true;
+      if (node.kind === 'policy') {
+        if (onlyFaulty && !node.problems) return false;
+        return !needle || node.label.toLowerCase().indexOf(needle) !== -1;
+      }
       return node.children.some((child) => matches(child, needle));
+    }
+
+    function countFaulty(nodes) {
+      let total = 0;
+      for (const node of nodes) {
+        if (node.kind === 'policy') { if (node.problems) total += 1; }
+        else total += countFaulty(node.children);
+      }
+      return total;
     }
 
     function renderTreeNodes(nodes, depth, needle, parent) {
@@ -523,6 +694,13 @@ export function getFlowPanelHtml(nonce: string): string {
         if (node.kind === 'policy') {
           icon.textContent = '◇';
           row.title = node.filePath;
+          if (node.problems) {
+            const severity = node.problems.errors > 0 ? 'error' : 'warning';
+            icon.textContent = severity === 'error' ? '✖' : '⚠';
+            icon.classList.add('sev-' + severity);
+            row.classList.add('faulty');
+            row.title = node.filePath + '\\n' + node.problems.messages.map((m) => '• ' + m).join('\\n');
+          }
           row.dataset.key = leafKey(node);
           if (isCurrent(node)) row.classList.add('selected');
           row.addEventListener('click', () => {
@@ -534,19 +712,28 @@ export function getFlowPanelHtml(nonce: string): string {
             });
           });
         } else {
-          const open = !!needle || expanded.has(node.id);
+          const open = !!needle || onlyFaulty || expanded.has(node.id);
           li.classList.toggle('collapsed', !open);
           row.setAttribute('aria-expanded', String(open));
           twisty.textContent = open ? '▾' : '▸';
           icon.textContent = node.kind === 'project' ? '▣' : '▢';
           row.addEventListener('click', () => {
-            if (needle) return;
+            if (needle || onlyFaulty) return;
             if (expanded.has(node.id)) expanded.delete(node.id); else expanded.add(node.id);
             saveState();
             renderTree();
           });
         }
         row.append(twisty, icon, label);
+        if (node.kind !== 'policy' && node.faulty) {
+          const count = document.createElement('span');
+          const severity = node.faulty.errors > 0 ? 'error' : 'warning';
+          count.className = 'count sev-' + severity;
+          count.textContent = String(node.faulty.errors + node.faulty.warnings);
+          count.title = node.faulty.errors + ' polic' + (node.faulty.errors === 1 ? 'y' : 'ies') + ' with errors, ' +
+            node.faulty.warnings + ' with warnings only';
+          row.appendChild(count);
+        }
         li.appendChild(row);
         if (node.kind !== 'policy') {
           li.appendChild(renderTreeNodes(node.children, depth + 1, needle));
@@ -563,10 +750,17 @@ export function getFlowPanelHtml(nonce: string): string {
       const visible = treeEl.querySelectorAll('.row[data-key]').length;
       if (treeData.length === 0) {
         treeMessage.textContent = treeMessage.dataset.error || 'No policies found in this project.';
-      } else if (needle && visible === 0) {
-        treeMessage.textContent = 'No policy matches “' + treeFilter.value.trim() + '”.';
+      } else if (onlyFaulty && visible === 0 && !needle) {
+        treeMessage.textContent = 'No policy has problems.';
+      } else if ((needle || onlyFaulty) && visible === 0) {
+        treeMessage.textContent = 'No policy' + (onlyFaulty ? ' with problems' : '') + ' matches “' + treeFilter.value.trim() + '”.';
+      } else if (onlyFaulty) {
+        treeMessage.textContent = visible + ' polic' + (visible === 1 ? 'y has' : 'ies have') + ' problems.';
       } else {
-        treeMessage.textContent = '';
+        const faulty = countFaulty(treeData);
+        treeMessage.textContent = faulty > 0
+          ? faulty + ' polic' + (faulty === 1 ? 'y has' : 'ies have') + ' problems. Use ⚠ to show only those.'
+          : '';
       }
     }
 

@@ -1,5 +1,6 @@
 import type { ParsedCircuit } from '../circuitSearch/types';
 import { offsetToRange } from '../circuitSearch/textUtils';
+import { diagnoseCircuit, stronglyConnectedComponents, type PolicyProblem } from './policyProblems';
 import type { FlowEdge, FlowNode, PolicyFlowGraph } from './types';
 
 function missingNodeId(name: string): string {
@@ -8,17 +9,28 @@ function missingNodeId(name: string): string {
 
 /**
  * Builds the renderable flow graph for one circuit: filter nodes, green/red
- * edges, start/terminal markers, reachability, and dangling-link diagnostics.
+ * edges, start/terminal markers, reachability, dangling links, loops, and the
+ * policy's problems (plus `extraProblems` found across policies, such as
+ * circular policy calls). A faulty policy always still produces a graph.
  */
-export function buildFlowGraph(circuit: ParsedCircuit, fileContent: string): PolicyFlowGraph {
+export function buildFlowGraph(
+  circuit: ParsedCircuit,
+  fileContent: string,
+  extraProblems: PolicyProblem[] = [],
+): PolicyFlowGraph {
   const warnings: string[] = [];
   const nodes: FlowNode[] = [];
   const edges: FlowEdge[] = [];
   const nodeById = new Map<string, FlowNode>();
 
+  const seenNames = new Map<string, number>();
+  const filterNodeIds: string[] = [];
   for (const filter of circuit.filters) {
+    // Duplicate filter names still get their own node; links resolve to the first.
+    const occurrence = (seenNames.get(filter.name) ?? 0) + 1;
+    seenNames.set(filter.name, occurrence);
     const node: FlowNode = {
-      id: filter.name,
+      id: occurrence === 1 ? filter.name : `${filter.name}#${occurrence}`,
       name: filter.name,
       filterType: filter.type,
       isStart: false,
@@ -32,6 +44,7 @@ export function buildFlowGraph(circuit: ParsedCircuit, fileContent: string): Pol
     };
     nodes.push(node);
     nodeById.set(node.id, node);
+    filterNodeIds.push(node.id);
   }
 
   const ensureTarget = (name: string): { id: string; dangling: boolean } => {
@@ -54,20 +67,21 @@ export function buildFlowGraph(circuit: ParsedCircuit, fileContent: string): Pol
     return { id, dangling: true };
   };
 
-  for (const filter of circuit.filters) {
+  circuit.filters.forEach((filter, filterIndex) => {
+    const from = filterNodeIds[filterIndex];
     if (filter.successNode) {
       const target = ensureTarget(filter.successNode);
-      edges.push({ from: filter.name, to: target.id, kind: 'success', dangling: target.dangling });
-      const source = nodeById.get(filter.name);
+      edges.push({ from, to: target.id, kind: 'success', dangling: target.dangling });
+      const source = nodeById.get(from);
       if (source) {
         source.isTerminal = false;
       }
     }
     if (filter.failureNode) {
       const target = ensureTarget(filter.failureNode);
-      edges.push({ from: filter.name, to: target.id, kind: 'failure', dangling: target.dangling });
+      edges.push({ from, to: target.id, kind: 'failure', dangling: target.dangling });
     }
-  }
+  });
 
   const startNode = circuit.startFilter ? nodeById.get(circuit.startFilter) : undefined;
 
@@ -99,10 +113,51 @@ export function buildFlowGraph(circuit: ParsedCircuit, fileContent: string): Pol
     }
   }
 
+  markLoops(nodes, edges);
+
+  const problems = [...diagnoseCircuit(circuit), ...extraProblems].sort((a, b) =>
+    a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1,
+  );
+  for (const problem of problems) {
+    for (const name of problem.filters) {
+      for (const node of nodes) {
+        if (node.missing || node.name !== name) {
+          continue;
+        }
+        node.problems = [...(node.problems ?? []), problem.message];
+        if (node.problemSeverity !== 'error') {
+          node.problemSeverity = problem.severity;
+        }
+      }
+    }
+  }
+
   return {
     circuitName: circuit.name,
     nodes,
     edges,
     warnings,
+    problems,
   };
+}
+
+function markLoops(nodes: FlowNode[], edges: FlowEdge[]): void {
+  const successors = new Map<string, string[]>();
+  for (const edge of edges) {
+    const list = successors.get(edge.from) ?? [];
+    list.push(edge.to);
+    successors.set(edge.from, list);
+  }
+  const componentOf = new Map<string, number>();
+  stronglyConnectedComponents(
+    nodes.map((node) => node.id),
+    (id) => successors.get(id) ?? [],
+  ).forEach((component, index) => {
+    for (const id of component) {
+      componentOf.set(id, index);
+    }
+  });
+  for (const edge of edges) {
+    edge.inLoop = edge.from === edge.to || componentOf.get(edge.from) === componentOf.get(edge.to);
+  }
 }

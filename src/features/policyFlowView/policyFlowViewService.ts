@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { resolveCircuitDefinitions } from '../circuitNavigation/circuitNavigationService';
 import type { CircuitDefinitionCandidate } from '../circuitNavigation/types';
-import { buildCircuitIndex } from '../circuitSearch/circuitIndex';
+import { buildCircuitIndex, refreshIndexedFile } from '../circuitSearch/circuitIndex';
 import { readAndParsePolicyFile } from '../circuitSearch/policyFileDiscovery';
 import type { ParsedCircuit } from '../circuitSearch/types';
 import { getProjectForFile } from '../projectRegistry/discoverProjects';
@@ -13,6 +13,7 @@ import { buildFlowGraph } from './flowGraph';
 import { layoutFlowGraph } from './flowLayout';
 import { getFlowPanelHtml } from './flowPanelHtml';
 import { buildPolicyTree } from './policyTree';
+import { diagnoseProjects, parseErrorProblem, policyKey, type PolicyProblem } from './policyProblems';
 import { POLICY_FLOW_TOOL } from './toolDescriptor';
 
 const REFRESH_DEBOUNCE_MS = 300;
@@ -271,6 +272,8 @@ export class PolicyFlowViewService {
       open.refreshTimer = setTimeout(() => {
         open.refreshTimer = undefined;
         void this.postFlowData(open);
+        // Keep the faulty markers in the tree in step with the edit.
+        void refreshIndexedFile(shown.project, shown.absolutePath).then(() => this.postPolicyTree(open));
       }, REFRESH_DEBOUNCE_MS);
     };
     const subscriptions = [
@@ -324,6 +327,7 @@ export class PolicyFlowViewService {
       width: 0,
       height: 0,
       warnings: [],
+      problems: [] as PolicyProblem[],
     };
   }
 
@@ -346,11 +350,13 @@ export class PolicyFlowViewService {
     let banner: string | undefined;
     let circuit: ParsedCircuit | undefined;
     let content = '';
+    let parseError: string | undefined;
 
     try {
       const loaded = await this.loadCircuit(shown);
       circuit = loaded.circuit;
       content = loaded.content;
+      parseError = loaded.parseError;
       if (loaded.parseError) {
         banner = `Parse error in ${shown.absolutePath}: ${loaded.parseError}`;
       } else if (!circuit) {
@@ -367,7 +373,7 @@ export class PolicyFlowViewService {
       return;
     }
 
-    const graph = buildFlowGraph(circuit, content);
+    const graph = buildFlowGraph(circuit, content, await this.crossPolicyProblems(shown, circuit, parseError));
     const layout = layoutFlowGraph(graph);
 
     open.nodeRanges.clear();
@@ -377,7 +383,8 @@ export class PolicyFlowViewService {
       }
     }
 
-    const warnings = [...graph.warnings];
+    // graph.warnings (missing start…) are covered by graph.problems.
+    const warnings: string[] = [];
     if (graph.nodes.length > LARGE_FLOW_NODE_HINT) {
       warnings.push(
         `This policy has ${graph.nodes.length} filters — the view may be slow.`,
@@ -402,7 +409,32 @@ export class PolicyFlowViewService {
       width: layout.width,
       height: layout.height,
       warnings,
+      problems: graph.problems,
     });
+  }
+
+  /**
+   * Problems that need the rest of the project: circular policy calls and
+   * calls to policies that do not exist. Plus the parse error, if any.
+   */
+  private async crossPolicyProblems(
+    shown: ShownCircuit,
+    circuit: ParsedCircuit,
+    parseError: string | undefined,
+  ): Promise<PolicyProblem[]> {
+    const problems: PolicyProblem[] = parseError ? [parseErrorProblem(parseError)] : [];
+    try {
+      const index = await buildCircuitIndex(shown.project);
+      const all = diagnoseProjects([index], { absolutePath: shown.absolutePath, circuit });
+      for (const problem of all.get(policyKey(shown.absolutePath, circuit.name)) ?? []) {
+        if (problem.kind === 'policy-call-cycle' || problem.kind === 'missing-policy-ref') {
+          problems.push(problem);
+        }
+      }
+    } catch {
+      // The flow still renders without the cross-policy checks.
+    }
+    return problems;
   }
 
   private async openFilterDefinition(open: OpenPanel, nodeId: string): Promise<void> {
