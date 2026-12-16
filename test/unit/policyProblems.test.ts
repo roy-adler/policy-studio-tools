@@ -2,6 +2,7 @@ import * as fs from 'fs/promises';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { buildCircuitIndex } from '../../src/features/circuitSearch/circuitIndex';
+import { parsePolicyXml } from '../../src/features/circuitSearch/xmlPolicyParser';
 import { parsePolicyYaml } from '../../src/features/circuitSearch/yamlPolicyParser';
 import type { ParsedCircuit, ParsedFilter } from '../../src/features/circuitSearch/types';
 import { buildFlowGraph } from '../../src/features/policyFlowView/flowGraph';
@@ -161,6 +162,32 @@ describe('diagnosePolicyCalls', () => {
     expect(problems.get('s')?.find((p) => p.kind === 'policy-call-cycle')?.message).toBe(
       "The policy calls itself: 'Self' → 'Self'.",
     );
+  });
+});
+
+describe('policy calls in legacy XML', () => {
+  it('does not treat success/failure links as calls to other policies', () => {
+    const xml = `<Policies>
+  <Circuit name="Legacy" start="Validate">
+    <Filter name="Validate" type="Check" successNode="Respond" failureNode="Handle Error">
+      <link successNode="Respond" failureNode="Handle Error"/>
+    </Filter>
+    <Filter name="Respond" type="Reflector"></Filter>
+    <Filter name="Handle Error" type="AlertFilter"></Filter>
+  </Circuit>
+</Policies>`;
+    const { circuits } = parsePolicyXml(xml);
+    expect(circuits[0].filters[0].referencedCircuits).toContain('Respond');
+    const index = {
+      projectId: 'x',
+      project,
+      files: [{ absolutePath: '/x.xml', relativePath: 'x.xml', content: xml, circuits }],
+      circuitByName: new Map(),
+      invalidFiles: [],
+      filesScanned: 1,
+      builtAt: new Date(),
+    };
+    expect(diagnoseProjects([index]).get(policyKey('/x.xml', 'Legacy'))).toEqual([]);
   });
 });
 

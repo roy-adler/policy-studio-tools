@@ -369,11 +369,25 @@ export function diagnosePolicyCalls(policies: PolicyRef[]): Map<string, PolicyPr
   return result;
 }
 
+function lastSegment(value: string): string {
+  const trimmed = value.trim();
+  return trimmed.includes('/') ? (trimmed.split('/').pop() ?? trimmed) : trimmed;
+}
+
 function callRefs(circuit: ParsedCircuit): { refs: string[]; callers: Map<string, string[]> } {
   const refs = new Set<string>();
   const callers = new Map<string, string[]>();
   for (const filter of circuit.filters) {
-    const called = new Set(filter.referencedCircuits);
+    // `referencedCircuits` can also hold the filter's own success/failure
+    // links (simplified XML), which are not policy calls.
+    const links = new Set(
+      [filter.successNode, filter.failureNode]
+        .filter((link): link is string => !!link)
+        .map((link) => link.trim().toLowerCase()),
+    );
+    const called = new Set(
+      filter.referencedCircuits.filter((ref) => !links.has(lastSegment(ref).trim().toLowerCase())),
+    );
     if (filter.circuitRef) {
       called.add(filter.circuitRef);
     }
