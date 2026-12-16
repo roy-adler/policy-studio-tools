@@ -14,6 +14,9 @@ permissions:
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+      published: ${{ steps.publish.outputs.published }}
 
     steps:
       - name: Checkout
@@ -81,6 +84,7 @@ jobs:
           prerelease: true
 
       - name: Publish to Visual Studio Marketplace
+        id: publish
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: |
@@ -89,20 +93,38 @@ jobs:
             exit 0
           fi
           npm run vscode:publish -- "${{ steps.version.outputs.release }}"
+          echo "published=true" >> "$GITHUB_OUTPUT"
 
-      # vsce reports "Published" as soon as the upload is accepted, but the
-      # Marketplace scans and signs the version afterwards and can still
-      # reject it. Wait until the version is public so a rejection turns
-      # this run red instead of failing silently.
+  # vsce reports "Published" as soon as the upload is accepted, but the
+  # Marketplace scans and signs the version afterwards and can still
+  # reject it. This job waits until the version is public so a rejection
+  # turns the run red instead of failing silently. It is its own job so the
+  # build and GitHub Release finish in about a minute; the scan alone can
+  # take several minutes.
+  verify-marketplace:
+    needs: build-and-publish
+    if: needs.build-and-publish.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
       - name: Verify the version went live on the Marketplace
         env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-          RELEASE_VERSION: ${{ steps.version.outputs.release }}
+          RELEASE_VERSION: ${{ needs.build-and-publish.outputs.release }}
         run: |
-          if [ -z "$VSCE_PAT" ]; then
-            echo "VSCE_PAT not configured — nothing was published, skipping check."
-            exit 0
-          fi
           EXT_ID="$(node -p "const p=require('./package.json'); p.publisher + '.' + p.name")"
           for attempt in $(seq 1 30); do
             LIVE="$(npx --no-install vsce show "$EXT_ID" --json 2>/dev/null \
