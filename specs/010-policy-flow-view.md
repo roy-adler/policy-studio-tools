@@ -43,7 +43,7 @@ As a Policy Studio developer, I want to see a policy's filters and their success
   - **No start filter** — banner in the panel explaining the circuit has no resolvable start point; all filters rendered without reachability analysis
 - **Node interactions:**
   - Click filter node → open the policy file and reveal that filter's definition range. The file opens beside the flow panel only the first time; later clicks reuse the editor group that already shows it (never the flow panel's own group) and just select the clicked filter's range there, keeping focus on the flow.
-  - Filter node that references another circuit → secondary action "Open referenced policy" opening the Policy Flow view for the target circuit (resolution via `003-jump-to-circuit.md` service); missing target shown with the standard not-found warning
+  - Filter node that references another circuit (e.g. `CircuitDelegateFilter`, whose called policy is in `circuitPK` — `circuit` is also accepted) → secondary action "↗ Open <policy>" on the node, and double-click on the node, open the Policy Flow view for the target circuit in its own tab (or reveal the tab already showing it). Resolution by policy name (last segment of the reference path, `\/` is an escaped slash inside a name, case-insensitive) via `003-jump-to-circuit.md` service; missing target shown with the standard not-found warning. A single click still reveals the filter in the side editor.
 - **Legend** explaining green/red edges, start marker, and warning styles.
 - **Policy tree pane** (left side of the panel, collapsible): the policies of the projects in scope, grouped by the folders (Policy Studio containers) they live in, e.g. `Policies › Auth › Check Token`. Built from the circuit index — only real `FilterCircuit` entities appear; folder `_parent.yaml` containers, KPS stores and libraries never do. One project in scope: its folders are the roots; several: one root per project. Folders sort before policies, alphabetically. A filter box narrows the tree to matching policy names; a reload button rebuilds the index. Clicking a policy shows its flow in the same panel (or reveals the panel already showing it); the current policy is highlighted and its folders expanded. XML projects (one store file) list their circuits under the store file name.
 - Panel title and header show circuit name and `projectDisplayName` (when multiple projects are in scope).
@@ -131,7 +131,7 @@ Policy calls are matched by policy name (case-insensitive), like jump-to-circuit
 YAML is the primary format: every scenario must be covered by a YAML entity-store
 fixture.
 
-- `test/fixtures/policy-flow/yaml-es/` — canonical multi-scenario YAML entity-store project: branching (success + failure), unreachable filter, dangling link, no start filter, and circuit delegation (`circuit:` reference).
+- `test/fixtures/policy-flow/yaml-es/` — canonical multi-scenario YAML entity-store project: branching (success + failure), unreachable filter, dangling link, no start filter, and circuit delegation (`circuit:` reference). `studio-export/` uses the real `circuitPK:` key.
 - `test/fixtures/policy-flow/simple/` — linear policy: start → filter A → filter B (success path only).
 - `test/fixtures/policy-flow/branching/` — filter with distinct success and failure targets.
 - `test/fixtures/policy-flow/unreachable/` — a filter defined but not linked from the start path.

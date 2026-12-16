@@ -452,6 +452,7 @@ export function getFlowPanelHtml(nonce: string): string {
             e.stopPropagation();
             vscode.postMessage({ type: 'openCircuit', circuitName: node.circuitRef });
           });
+          ref.addEventListener('dblclick', (e) => e.stopPropagation());
         }
 
         // The layout estimates text widths; if a name (or a very long one past
@@ -473,6 +474,15 @@ export function getFlowPanelHtml(nonce: string): string {
           group.addEventListener('click', () => {
             vscode.postMessage({ type: 'openFilter', nodeId: node.id });
           });
+        }
+        if (node.circuitRef) {
+          // Delegation filter (CircuitDelegateFilter): double-click opens the
+          // called policy's flow in its own tab, like the "↗ Open" link.
+          group.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            vscode.postMessage({ type: 'openCircuit', circuitName: node.circuitRef });
+          });
+          tooltip.textContent += '\nCalls policy ' + node.circuitRef + ' (double-click to open its flow)';
         }
       }
 
