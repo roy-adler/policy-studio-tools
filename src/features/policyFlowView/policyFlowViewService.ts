@@ -14,6 +14,7 @@ import { layoutFlowGraph } from './flowLayout';
 import { getFlowPanelHtml } from './flowPanelHtml';
 import { buildPolicyTree } from './policyTree';
 import { diagnoseProjects, parseErrorProblem, policyKey, type PolicyProblem } from './policyProblems';
+import { pickFilterDefinitionColumn } from './sideEditorColumn';
 import { POLICY_FLOW_TOOL } from './toolDescriptor';
 
 const REFRESH_DEBOUNCE_MS = 300;
@@ -444,17 +445,38 @@ export class PolicyFlowViewService {
       return;
     }
 
-    const document = await vscode.workspace.openTextDocument(vscode.Uri.file(shown.absolutePath));
+    const uri = vscode.Uri.file(shown.absolutePath);
+    const document = await vscode.workspace.openTextDocument(uri);
     const selection = new vscode.Range(
       range.start.line,
       range.start.character,
       range.end.line,
       range.end.character,
     );
+    // Reuse the side editor from an earlier click instead of opening the file
+    // in yet another group; open it beside the flow only the first time.
+    const panelColumn = open.panel.viewColumn;
+    const existingColumn = pickFilterDefinitionColumn(panelColumn, findGroupsWithFile(uri));
     const editor = await vscode.window.showTextDocument(document, {
       selection,
-      viewColumn: vscode.ViewColumn.Beside,
+      viewColumn: existingColumn ?? (panelColumn !== undefined ? panelColumn + 1 : vscode.ViewColumn.Beside),
+      preview: false,
+      preserveFocus: true,
     });
     editor.revealRange(selection, vscode.TextEditorRevealType.InCenter);
   }
+}
+
+function findGroupsWithFile(uri: vscode.Uri): { viewColumn: number; isActiveTab: boolean }[] {
+  const target = uri.toString();
+  const groups: { viewColumn: number; isActiveTab: boolean }[] = [];
+  for (const group of vscode.window.tabGroups.all) {
+    const tab = group.tabs.find(
+      (candidate) => candidate.input instanceof vscode.TabInputText && candidate.input.uri.toString() === target,
+    );
+    if (tab) {
+      groups.push({ viewColumn: group.viewColumn, isActiveTab: tab.isActive });
+    }
+  }
+  return groups;
 }

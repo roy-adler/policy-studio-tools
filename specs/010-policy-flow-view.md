@@ -42,7 +42,7 @@ As a Policy Studio developer, I want to see a policy's filters and their success
   - **Dangling links** — success/failure link pointing to a filter id that does not exist — dashed edge to a synthetic "missing" node
   - **No start filter** — banner in the panel explaining the circuit has no resolvable start point; all filters rendered without reachability analysis
 - **Node interactions:**
-  - Click filter node → open the policy file and reveal that filter's definition range
+  - Click filter node → open the policy file and reveal that filter's definition range. The file opens beside the flow panel only the first time; later clicks reuse the editor group that already shows it (never the flow panel's own group) and just select the clicked filter's range there, keeping focus on the flow.
   - Filter node that references another circuit → secondary action "Open referenced policy" opening the Policy Flow view for the target circuit (resolution via `003-jump-to-circuit.md` service); missing target shown with the standard not-found warning
 - **Legend** explaining green/red edges, start marker, and warning styles.
 - **Policy tree pane** (left side of the panel, collapsible): the policies of the projects in scope, grouped by the folders (Policy Studio containers) they live in, e.g. `Policies › Auth › Check Token`. Built from the circuit index — only real `FilterCircuit` entities appear; folder `_parent.yaml` containers, KPS stores and libraries never do. One project in scope: its folders are the roots; several: one root per project. Folders sort before policies, alphabetically. A filter box narrows the tree to matching policy names; a reload button rebuilds the index. Clicking a policy shows its flow in the same panel (or reveals the panel already showing it); the current policy is highlighted and its folders expanded. XML projects (one store file) list their circuits under the store file name.
@@ -109,6 +109,7 @@ Policy calls are matched by policy name (case-insensitive), like jump-to-circuit
 - [ ] An unreachable filter in a fixture is visually flagged.
 - [ ] A success/failure link to a non-existent filter id is rendered as a dangling/missing indicator, not silently dropped.
 - [ ] Clicking a filter node opens the policy file at that filter's definition.
+- [x] Clicking further filter nodes reuses the one side editor instead of opening the file again in a new group.
 - [ ] A filter referencing another circuit offers navigation to that circuit's flow view via the shared jump-to-circuit service.
 - [ ] Editing and saving the policy file refreshes the open flow view without a window reload.
 - [ ] The view never writes to policy files.
