@@ -482,7 +482,7 @@ export function getFlowPanelHtml(nonce: string): string {
             e.stopPropagation();
             vscode.postMessage({ type: 'openCircuit', circuitName: node.circuitRef });
           });
-          tooltip.textContent += '\nCalls policy ' + node.circuitRef + ' (double-click to open its flow)';
+          tooltip.textContent += '\\nCalls policy ' + node.circuitRef + ' (double-click to open its flow)';
         }
       }
 

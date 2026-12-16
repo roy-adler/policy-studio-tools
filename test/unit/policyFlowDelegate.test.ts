@@ -6,6 +6,7 @@ import { policyRefName } from '../../src/features/circuitSearch/textUtils';
 import { parsePolicyXml } from '../../src/features/circuitSearch/xmlPolicyParser';
 import { parsePolicyYaml } from '../../src/features/circuitSearch/yamlPolicyParser';
 import { buildFlowGraph } from '../../src/features/policyFlowView/flowGraph';
+import { getFlowPanelHtml } from '../../src/features/policyFlowView/flowPanelHtml';
 import { diagnoseProjects, policyKey } from '../../src/features/policyFlowView/policyProblems';
 import type { PolicyStudioProject } from '../../src/features/projectRegistry/types';
 
@@ -110,5 +111,15 @@ describe('CircuitDelegateFilter circuitPK', () => {
       policyKey(path.join(projectRoot, 'Policies', 'Auth', 'Check Token.yaml'), 'Check Token'),
     );
     expect(problems?.some((problem) => problem.kind === 'missing-policy-ref')).toBeFalsy();
+  });
+});
+
+describe('flow panel', () => {
+  it('opens a delegation filter\'s policy on double-click, with a valid script', () => {
+    const html = getFlowPanelHtml('testnonce');
+    const script = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
+    expect(() => new Function('acquireVsCodeApi', script)).not.toThrow();
+    expect(script).toContain("addEventListener('dblclick'");
+    expect(script).toContain("type: 'openCircuit', circuitName: node.circuitRef");
   });
 });
