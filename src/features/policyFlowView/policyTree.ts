@@ -2,6 +2,7 @@ import * as path from 'path';
 import type { CircuitIndex } from '../circuitSearch/types';
 import {
   diagnoseProjects,
+  isPolicyFlowIgnored,
   policyKey,
   summarizeProblems,
   type PolicyProblem,
@@ -58,6 +59,9 @@ export function buildPolicyTree(
 
     for (const file of index.files) {
       const relative = file.relativePath.split(path.sep).join('/');
+      if (isPolicyFlowIgnored(relative)) {
+        continue;
+      }
       const isXmlStore = /\.xml$/i.test(relative);
       const segments = isXmlStore ? [relative] : relative.split('/').slice(0, -1);
 

@@ -238,6 +238,18 @@ describe('faulty policies in the policy tree', () => {
     expect(policies.faulty).toEqual({ errors: 10, warnings: 2 });
   });
 
+  it('ignores everything under META-INF', async () => {
+    const index = await buildCircuitIndex(project, { force: true });
+    expect(index.files.some((file) => file.relativePath.startsWith('META-INF/'))).toBe(true);
+
+    const tree = buildPolicyTree([index]);
+    expect(tree.map((node) => node.label)).not.toContain('META-INF');
+    expect(leaves(tree).some((leaf) => leaf.filePath.startsWith('META-INF/'))).toBe(false);
+
+    const problems = diagnoseProjects([index]);
+    expect([...problems.keys()].some((key) => key.includes('META-INF'))).toBe(false);
+  });
+
   it('does not list broken YAML files that are not policies', async () => {
     const index = await buildCircuitIndex(project, { force: true });
     index.files.push({

@@ -409,6 +409,16 @@ function callRefs(circuit: ParsedCircuit): { refs: string[]; callers: Map<string
  * `override` replaces one policy with a freshly parsed version (the one open
  * in a flow panel), so its calls are checked against the current file.
  */
+/**
+ * Policy Studio keeps entity type definitions and project metadata in a
+ * top-level META-INF folder in every project. Those files are not policies, so
+ * Policy Flow neither lists nor checks them.
+ */
+export function isPolicyFlowIgnored(relativePath: string): boolean {
+  const top = relativePath.replace(/\\/g, '/').replace(/^\.\//, '').split('/')[0];
+  return top.toUpperCase() === 'META-INF';
+}
+
 export function diagnoseProjects(
   indexes: CircuitIndex[],
   override?: { absolutePath: string; circuit: ParsedCircuit },
@@ -417,6 +427,9 @@ export function diagnoseProjects(
   for (const index of indexes) {
     const refs: PolicyRef[] = [];
     for (const file of index.files) {
+      if (isPolicyFlowIgnored(file.relativePath)) {
+        continue;
+      }
       for (const indexed of file.circuits) {
         const circuit =
           override &&
