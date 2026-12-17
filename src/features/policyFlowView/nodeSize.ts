@@ -56,7 +56,7 @@ export function flowNodeWidth(node: FlowNode): number {
   const lines = [
     estimateTextWidth(node.name, 12) + nameRoom,
     estimateTextWidth(typeLine, 10) + (node.isStart && node.problemSeverity ? PROBLEM_MARK_ROOM : 0),
-    node.circuitRef ? estimateTextWidth('↗ Open ' + node.circuitRef, 10) : 0,
+    node.circuitRef ? estimateTextWidth('↗ Open ' + (node.circuitLabel ?? node.circuitRef), 10) : 0,
   ];
   const needed = Math.max(...lines) + PADDING * 2;
   return Math.min(MAX_NODE_WIDTH, Math.max(MIN_NODE_WIDTH, needed));

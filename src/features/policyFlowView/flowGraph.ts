@@ -1,5 +1,5 @@
 import type { ParsedCircuit } from '../circuitSearch/types';
-import { offsetToRange } from '../circuitSearch/textUtils';
+import { offsetToRange, policyRefLabel } from '../circuitSearch/textUtils';
 import { diagnoseCircuit, stronglyConnectedComponents, type PolicyProblem } from './policyProblems';
 import type { FlowEdge, FlowNode, PolicyFlowGraph } from './types';
 
@@ -38,6 +38,7 @@ export function buildFlowGraph(
       reachable: true,
       missing: false,
       circuitRef: filter.circuitRef,
+      circuitLabel: filter.circuitRef ? policyRefLabel(filter.circuitRef) : undefined,
       range: fileContent
         ? offsetToRange(fileContent, filter.startOffset, filter.endOffset)
         : undefined,

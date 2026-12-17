@@ -412,7 +412,7 @@ export function getFlowPanelHtml(nonce: string): string {
         }, viewport);
         group.setAttribute(
           'data-search',
-          [node.name, node.filterType || '', node.circuitRef || ''].join(' ').toLowerCase()
+          [node.name, node.filterType || '', node.circuitLabel || '', node.circuitRef || ''].join(' ').toLowerCase()
         );
 
         // Each box is sized to its filter name by the layout (nodeSize.ts).
@@ -446,7 +446,7 @@ export function getFlowPanelHtml(nonce: string): string {
 
         if (node.circuitRef) {
           const ref = el('text', { x: 10, y: 52, class: 'ref-link' }, group);
-          ref.textContent = '↗ Open ' + node.circuitRef;
+          ref.textContent = '↗ Open ' + (node.circuitLabel || node.circuitRef);
           fitText(ref, w - 20);
           ref.addEventListener('click', (e) => {
             e.stopPropagation();

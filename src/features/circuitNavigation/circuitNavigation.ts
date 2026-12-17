@@ -1,3 +1,4 @@
+import { resolvePolicyRef } from '../circuitSearch/textUtils';
 import type { PolicyStudioProject } from '../projectRegistry/types';
 import type {
   CircuitDefinitionCandidate,
@@ -38,11 +39,13 @@ async function resolveInProject(
   normalizedName: string,
 ): Promise<CircuitDefinitionCandidate[]> {
   const index = await deps.getIndex(project);
-  const lowered = normalizedName.toLowerCase();
+  // A name, or a policy path such as `/Policies/Folder/Name` (policy calls):
+  // names can contain `/`, so the path is matched against the real names.
+  const matched = new Set(resolvePolicyRef(normalizedName, index.circuitByName.keys()));
   const candidates: CircuitDefinitionCandidate[] = [];
 
   for (const [name, definitions] of index.circuitByName.entries()) {
-    if (name.trim().toLowerCase() === lowered) {
+    if (matched.has(name)) {
       for (const definition of definitions) {
         candidates.push({
           ...definition,

@@ -1,0 +1,9 @@
+---
+type: FilterCircuit
+fields:
+  name: RegistrationAPI - /api/registrations/v1
+  start: ./Done
+children:
+- type: TrueFilter
+  fields:
+    name: Done

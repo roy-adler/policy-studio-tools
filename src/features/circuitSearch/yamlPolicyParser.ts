@@ -1,5 +1,5 @@
 import type { ParsedCircuit, ParsedFilter } from './types';
-import { normalizeFilterNodeRef, policyRefName, unquoteYamlScalar } from './textUtils';
+import { normalizeFilterNodeRef, policyRefPath, resolveFilterLinks, unquoteYamlScalar } from './textUtils';
 import { declaresNonCircuitType, firstYamlError, parseYamlEsDocuments } from './yamlEsDocumentParser';
 
 function readScalarBlock(lines: string[], startIndex: number): { value: string; endIndex: number } {
@@ -212,7 +212,7 @@ function parseYamlEsPolicy(content: string): ParsedCircuit[] {
     } else if (trimmed.startsWith('name:')) {
       currentChild.name = unquote(trimmed.slice('name:'.length).trim());
     } else if (/^circuit(PK)?:/.test(trimmed)) {
-      const shortName = policyRefName(unquote(trimmed.slice(trimmed.indexOf(':') + 1)));
+      const shortName = policyRefPath(unquote(trimmed.slice(trimmed.indexOf(':') + 1)));
       if (shortName) {
         currentChild.referencedCircuits = [
           ...(currentChild.referencedCircuits ?? []),
@@ -387,6 +387,11 @@ function malformedMessage(detail: string | undefined): string {
 }
 
 export function parsePolicyYaml(content: string): { circuits: ParsedCircuit[]; error?: string } {
+  const parsed = parsePolicyYamlUnresolved(content);
+  return { ...parsed, circuits: parsed.circuits.map(resolveFilterLinks) };
+}
+
+function parsePolicyYamlUnresolved(content: string): { circuits: ParsedCircuit[]; error?: string } {
   try {
     const fromDocument = parseYamlEsDocuments(content);
     if (fromDocument && fromDocument.length > 0) {

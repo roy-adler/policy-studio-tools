@@ -61,7 +61,7 @@ describe('start filter resolution — Policy Studio YAML export', () => {
     expect(header.attributes).toEqual(['http.header.authorization']);
 
     const delegate = circuit.filters.find((f) => f.name === 'Verify JWT');
-    expect(delegate?.circuitRef).toBe('JWT verify');
+    expect(delegate?.circuitRef).toBe('/Policies/Commons/JWT verify');
 
     const graph = buildFlowGraph(circuit, content);
     expect(graph.warnings).toEqual([]);

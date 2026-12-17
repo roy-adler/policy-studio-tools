@@ -15,8 +15,10 @@ export interface FlowNode {
   reachable: boolean;
   /** Synthetic node for a link target that has no filter definition. */
   missing: boolean;
-  /** Circuit referenced by this filter (delegation filters). */
+  /** Policy this filter calls (delegation filters), as written, e.g. `/Policies/Folder/Name`. */
   circuitRef?: string;
+  /** Name of the called policy, for display: resolved against the project when possible. */
+  circuitLabel?: string;
   range?: TextRange;
   /** Worst severity among the problems that involve this filter. */
   problemSeverity?: PolicyProblemSeverity;

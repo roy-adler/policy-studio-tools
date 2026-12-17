@@ -1,3 +1,4 @@
+import { resolvePolicyRef } from '../circuitSearch/textUtils';
 import type { CircuitIndex, ParsedCircuit } from '../circuitSearch/types';
 
 export type PolicyProblemSeverity = 'error' | 'warning';
@@ -327,22 +328,34 @@ export function diagnosePolicyCalls(policies: PolicyRef[]): Map<string, PolicyPr
     entry.policies.push(policy);
     byName.set(lower, entry);
   }
+  // Policy names can contain `/`, so a call (`/Policies/Folder/Name`) is
+  // matched against the real names rather than split on `/`.
+  const allNames = [...byName.values()].map((entry) => entry.name);
+  const callersByTarget = new Map<PolicyRef, Map<string, string[]>>();
   for (const policy of policies) {
     const entry = byName.get(policy.name.toLowerCase())!;
+    const targetCallers = new Map<string, string[]>();
+    callersByTarget.set(policy, targetCallers);
     for (const ref of policy.refs) {
-      const lower = ref.trim().toLowerCase();
-      if (!lower) {
+      const trimmed = ref.trim();
+      if (!trimmed) {
         continue;
       }
-      if (byName.has(lower)) {
-        entry.refs.add(lower);
-      } else {
+      const callers = policy.callers?.get(trimmed.toLowerCase()) ?? [];
+      const targets = resolvePolicyRef(trimmed, allNames).map((name) => name.toLowerCase());
+      if (targets.length === 0) {
         add(policy.key, {
           kind: 'missing-policy-ref',
           severity: 'warning',
-          message: `Calls policy '${ref.trim()}', which is not in this project.`,
-          filters: policy.callers?.get(lower) ?? [],
+          message: `Calls policy '${trimmed}', which is not in this project.`,
+          filters: callers,
         });
+        continue;
+      }
+      for (const target of targets) {
+        entry.refs.add(target);
+        const list = targetCallers.get(target) ?? [];
+        targetCallers.set(target, [...list, ...callers.filter((name) => !list.includes(name))]);
       }
     }
   }
@@ -361,7 +374,7 @@ export function diagnosePolicyCalls(policies: PolicyRef[]): Map<string, PolicyPr
             cycle.length === 2
               ? `The policy calls itself: ${path}.`
               : `Circular policy calls: ${path}.`,
-          filters: policy.callers?.get(cycle[1]) ?? [],
+          filters: callersByTarget.get(policy)?.get(cycle[1]) ?? [],
         });
       }
     }
@@ -386,7 +399,11 @@ function callRefs(circuit: ParsedCircuit): { refs: string[]; callers: Map<string
         .map((link) => link.trim().toLowerCase()),
     );
     const called = new Set(
-      filter.referencedCircuits.filter((ref) => !links.has(lastSegment(ref).trim().toLowerCase())),
+      filter.referencedCircuits.filter(
+        (ref) =>
+          ref === filter.circuitRef ||
+          (!links.has(ref.trim().toLowerCase()) && !links.has(lastSegment(ref).trim().toLowerCase())),
+      ),
     );
     if (filter.circuitRef) {
       called.add(filter.circuitRef);

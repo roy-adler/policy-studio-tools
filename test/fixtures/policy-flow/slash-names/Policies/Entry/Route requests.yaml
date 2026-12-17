@@ -1,0 +1,36 @@
+---
+type: FilterCircuit
+fields:
+  name: Route requests
+  start: ./Call customers / v1
+children:
+- type: CircuitDelegateFilter
+  fields:
+    name: Call customers / v1
+    circuitPK: /Policies/Validation/CustomersAPI - /customersAPI/v1/
+  routing:
+    success: ../Switch on API path
+    failure: "../Reject: not /customers"
+- type: SwitchFilter
+  fields:
+    defaultOption: RETURN_FALSE
+    name: Switch on API path
+    attributeName: ${http.request.uri}
+    defaultCircuit: /null
+  routing:
+    success: ../Update spec in cache
+    failure: "../Reject: not /customers"
+  children:
+  - type: SwitchCircuitReference
+    fields:
+      comparatorType: regular-expression
+      compareWith: ^/api/registrations/v1/.*$
+      name: Id-0001671705657391-000000006dd53d45-1
+      priority: 22
+      circuitPK: /Policies/Validation/RegistrationAPI - /api/registrations/v1
+- type: TrueFilter
+  fields:
+    name: Update spec in cache
+- type: FalseFilter
+  fields:
+    name: "Reject: not /customers"
