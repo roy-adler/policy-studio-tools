@@ -45,15 +45,35 @@ export function normalizeQuery(query: string): string {
 }
 
 /**
+ * Removes YAML quoting from a raw scalar written as `'…'` or `"…"`. Only a
+ * matching pair of quotes is removed, so an apostrophe that belongs to the
+ * name (`Customers'`, `Don't stop`) is kept. Inside single quotes `''` stands
+ * for one `'`; inside double quotes `\"` and `\\` are unescaped.
+ */
+export function unquoteYamlScalar(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.length >= 2 && trimmed.startsWith("'") && trimmed.endsWith("'")) {
+    return trimmed.slice(1, -1).replace(/''/g, "'");
+  }
+  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    return trimmed.slice(1, -1).replace(/\\(["\\])/g, '$1');
+  }
+  return trimmed;
+}
+
+/**
  * Policy Studio flow links (start, success/failure, successNode/failureNode) often use
  * "./Filter Name", "../Filter Name", or a fully qualified project path such as
  * "Policies/Policy Library/Circuit/Filter".
+ *
+ * The value must already be unquoted (the YAML and XML parsers do that), so
+ * quotes here are part of the filter name and are kept.
  */
 export function normalizeFilterNodeRef(value: string | undefined): string | undefined {
   if (value === undefined) {
     return undefined;
   }
-  let trimmed = value.trim().replace(/^["']|["']$/g, '');
+  let trimmed = value.trim();
   if (!trimmed) {
     return trimmed;
   }
@@ -71,13 +91,14 @@ export function normalizeFilterNodeRef(value: string | undefined): string | unde
  * Name of the policy a delegation filter calls (`circuit:` / `circuitPK:`).
  * Exports store it as a path such as `/Policies/Commons/JWT verify`; the
  * policy is the last segment. A `/` inside a name is escaped as `\/`, so
- * only unescaped slashes separate segments.
+ * only unescaped slashes separate segments. The value must already be
+ * unquoted: quotes here belong to the name.
  */
 export function policyRefName(value: string | undefined): string | undefined {
   if (value === undefined) {
     return undefined;
   }
-  const trimmed = value.trim().replace(/^["']|["']$/g, '').trim();
+  const trimmed = value.trim();
   if (!trimmed) {
     return undefined;
   }

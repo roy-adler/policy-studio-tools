@@ -1,5 +1,5 @@
 import type { ParsedCircuit, ParsedFilter } from './types';
-import { normalizeFilterNodeRef, policyRefName } from './textUtils';
+import { normalizeFilterNodeRef, policyRefName, unquoteYamlScalar } from './textUtils';
 import { declaresNonCircuitType, firstYamlError, parseYamlEsDocuments } from './yamlEsDocumentParser';
 
 function readScalarBlock(lines: string[], startIndex: number): { value: string; endIndex: number } {
@@ -97,7 +97,7 @@ function parseYamlEsPolicy(content: string): ParsedCircuit[] {
     currentChild = undefined;
   };
 
-  const unquote = (value: string): string => value.trim().replace(/^["']|["']$/g, '');
+  const unquote = unquoteYamlScalar;
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
@@ -109,7 +109,7 @@ function parseYamlEsPolicy(content: string): ParsedCircuit[] {
     }
 
     if (!inChildren && /^name:\s*.+/.test(trimmed) && indent <= 2) {
-      circuitName = trimmed.replace(/^name:\s*/, '').replace(/^["']|["']$/g, '');
+      circuitName = unquote(trimmed.replace(/^name:\s*/, ''));
       if (circuitStart === 0) {
         circuitStart = offsetAtLine(lines, i);
       }
@@ -120,7 +120,7 @@ function parseYamlEsPolicy(content: string): ParsedCircuit[] {
     }
 
     if (!inChildren && trimmed.startsWith('name:') && indent >= 2) {
-      circuitName = trimmed.slice('name:'.length).trim().replace(/^["']|["']$/g, '');
+      circuitName = unquote(trimmed.slice('name:'.length).trim());
     }
 
     if (!inChildren && trimmed.startsWith('start:')) {
@@ -208,11 +208,11 @@ function parseYamlEsPolicy(content: string): ParsedCircuit[] {
     }
 
     if (trimmed.startsWith('type:')) {
-      currentChild.type = trimmed.slice('type:'.length).trim().replace(/^["']|["']$/g, '');
+      currentChild.type = unquote(trimmed.slice('type:'.length).trim());
     } else if (trimmed.startsWith('name:')) {
-      currentChild.name = trimmed.slice('name:'.length).trim().replace(/^["']|["']$/g, '');
+      currentChild.name = unquote(trimmed.slice('name:'.length).trim());
     } else if (/^circuit(PK)?:/.test(trimmed)) {
-      const shortName = policyRefName(trimmed.slice(trimmed.indexOf(':') + 1));
+      const shortName = policyRefName(unquote(trimmed.slice(trimmed.indexOf(':') + 1)));
       if (shortName) {
         currentChild.referencedCircuits = [
           ...(currentChild.referencedCircuits ?? []),
@@ -232,7 +232,7 @@ function parseYamlEsPolicy(content: string): ParsedCircuit[] {
       } else if (trimmed.startsWith('attributeName:')) {
         currentChild.attributes = [
           ...(currentChild.attributes ?? []),
-          trimmed.slice('attributeName:'.length).trim().replace(/^["']|["']$/g, ''),
+          unquote(trimmed.slice('attributeName:'.length).trim()),
         ];
       } else if (trimmed.startsWith('script:') || trimmed === 'body:') {
         const { value, endIndex } = readScalarBlock(lines, i);
