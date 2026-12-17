@@ -51,6 +51,22 @@ function readFlowNodeFval(content: string, fieldName: string): string | undefine
   if (plain) {
     return normalizeFilterNodeRef(plain);
   }
+  const reference = readReferenceFval(content, fieldName);
+  if (!reference) {
+    return undefined;
+  }
+  return normalizeFilterNodeRef(reference.fromKey ?? reference.text);
+}
+
+/**
+ * The innermost key name of an entity-reference fval (taken verbatim: names in
+ * key ids are not path-escaped and may contain `/`), or the reference's plain
+ * text when it has no keys.
+ */
+function readReferenceFval(
+  content: string,
+  fieldName: string,
+): { fromKey?: string; text?: string } | undefined {
   const pattern = new RegExp(
     `<fval\\s+name\\s*=\\s*["']${fieldName}["'][^>]*>\\s*<value\\b[^>]*>([\\s\\S]*?)</value>`,
     'i',
@@ -65,10 +81,10 @@ function readFlowNodeFval(content: string, fieldName: string): string | undefine
   ].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
   if (ids.length === 0) {
     const text = reference.trim();
-    return text && !text.includes('<') ? normalizeFilterNodeRef(decodeXmlEntities(text)) : undefined;
+    return text && !text.includes('<') ? { text: decodeXmlEntities(text) } : undefined;
   }
   const innermost = ids[ids.length - 1]?.[1];
-  return normalizeFilterNodeRef(innermost ? decodeXmlEntities(innermost) : undefined);
+  return innermost ? { fromKey: decodeXmlEntities(innermost) } : undefined;
 }
 
 /**
@@ -81,9 +97,12 @@ function readPolicyCallFval(content: string): string | undefined {
     if (plain) {
       return policyRefName(decodeXmlEntities(plain));
     }
-    const fromReference = readFlowNodeFval(content, field);
-    if (fromReference) {
-      return fromReference;
+    const reference = readReferenceFval(content, field);
+    if (reference?.fromKey?.trim()) {
+      return reference.fromKey.trim();
+    }
+    if (reference?.text) {
+      return policyRefName(reference.text);
     }
   }
   return undefined;
