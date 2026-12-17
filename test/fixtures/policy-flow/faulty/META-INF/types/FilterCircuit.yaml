@@ -1,0 +1,12 @@
+# Stand-in for Policy Studio's META-INF/types entity type definitions. Not a
+# policy: Policy Flow must neither list nor check anything under META-INF.
+type: FilterCircuit
+fields:
+  name: FilterCircuit
+  start: ./Missing Start
+children:
+- type: CircuitDelegateFilter
+  fields:
+    name: Delegate
+    circuit: /Policies/Does Not Exist
+    successNode: ./Nowhere
