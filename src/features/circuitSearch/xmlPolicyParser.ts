@@ -1,10 +1,12 @@
 import type { ParsedCircuit, ParsedFilter } from './types';
 import { normalizeFilterNodeRef, POLICY_CALL_FIELDS, policyRefName } from './textUtils';
 
+// Attribute values end at the same kind of quote they open with, so an
+// apostrophe inside value="Don't stop" is part of the name.
 const NAME_ID_PATTERN =
-  /<id\s+[^>]*field\s*=\s*["']name["'][^>]*value\s*=\s*["']([^"']+)["'][^>]*\/?>/gi;
+  /<id\s+[^>]*?field\s*=\s*["']name["'][^>]*?value\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*\/?>/gi;
 const NAME_ID_PATTERN_ALT =
-  /<id\s+[^>]*value\s*=\s*["']([^"']+)["'][^>]*field\s*=\s*["']name["'][^>]*\/?>/gi;
+  /<id\s+[^>]*?value\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*?field\s*=\s*["']name["'][^>]*\/?>/gi;
 
 const ATTRIBUTE_PATTERNS = [
   /attributeName\s*=\s*["']([^"']+)["']/gi,
@@ -15,8 +17,8 @@ const ATTRIBUTE_PATTERNS = [
 const CIRCUIT_REF_PATTERNS = [
   /<fval\s+name\s*=\s*["']circuit(?:PK)?["'][^>]*>\s*<value>([^<]*)<\/value>/gi,
   /<circuitName>([^<]*)<\/circuitName>/gi,
-  /successNode\s*=\s*["']([^"']+)["']/gi,
-  /failureNode\s*=\s*["']([^"']+)["']/gi,
+  /successNode\s*=\s*(?:"([^"]+)"|'([^']+)')/gi,
+  /failureNode\s*=\s*(?:"([^"]+)"|'([^']+)')/gi,
 ];
 
 const SCRIPT_PATTERNS = [
@@ -49,7 +51,7 @@ function readFval(content: string, fieldName: string): string | undefined {
 function readFlowNodeFval(content: string, fieldName: string): string | undefined {
   const plain = readFval(content, fieldName);
   if (plain) {
-    return normalizeFilterNodeRef(plain);
+    return normalizeFilterNodeRef(decodeXmlEntities(plain));
   }
   const pattern = new RegExp(
     `<fval\\s+name\\s*=\\s*["']${fieldName}["'][^>]*>\\s*<value\\b[^>]*>([\\s\\S]*?)</value>`,
@@ -59,15 +61,15 @@ function readFlowNodeFval(content: string, fieldName: string): string | undefine
   if (!reference) {
     return undefined;
   }
-  const ids = [
-    ...reference.matchAll(/<id\s+[^>]*field\s*=\s*["']name["'][^>]*value\s*=\s*["']([^"']+)["']/gi),
-    ...reference.matchAll(/<id\s+[^>]*value\s*=\s*["']([^"']+)["'][^>]*field\s*=\s*["']name["']/gi),
-  ].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+  const ids = [...reference.matchAll(NAME_ID_PATTERN), ...reference.matchAll(NAME_ID_PATTERN_ALT)].sort(
+    (a, b) => (a.index ?? 0) - (b.index ?? 0),
+  );
   if (ids.length === 0) {
     const text = reference.trim();
     return text && !text.includes('<') ? normalizeFilterNodeRef(decodeXmlEntities(text)) : undefined;
   }
-  const innermost = ids[ids.length - 1]?.[1];
+  const last = ids[ids.length - 1];
+  const innermost = last?.[1] ?? last?.[2];
   return normalizeFilterNodeRef(innermost ? decodeXmlEntities(innermost) : undefined);
 }
 
@@ -100,6 +102,8 @@ function decodeXmlEntities(value: string): string {
   return value
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(parseInt(dec, 10)))
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&');
@@ -140,7 +144,8 @@ export function isWellFormedXml(content: string): boolean {
 function readAttribute(tag: string, attributeName: string): string | undefined {
   const pattern = new RegExp(`${attributeName}\\s*=\\s*"([^"]*)"`, 'i');
   const singlePattern = new RegExp(`${attributeName}\\s*=\\s*'([^']*)'`, 'i');
-  return pattern.exec(tag)?.[1] ?? singlePattern.exec(tag)?.[1];
+  const raw = pattern.exec(tag)?.[1] ?? singlePattern.exec(tag)?.[1];
+  return raw === undefined ? undefined : decodeXmlEntities(raw);
 }
 
 function readElementText(content: string, tagName: string): string | undefined {
@@ -159,7 +164,7 @@ function collectNameMatches(content: string, startOffset: number): Array<{ name:
     let match: RegExpExecArray | null;
     while ((match = pattern.exec(content)) !== null) {
       names.push({
-        name: match[1],
+        name: decodeXmlEntities(match[1] ?? match[2] ?? ''),
         offset: startOffset + match.index,
       });
     }
@@ -178,7 +183,7 @@ function collectPatternMatches(
     let match: RegExpExecArray | null;
     while ((match = pattern.exec(content)) !== null) {
       values.push({
-        value: match[1].trim(),
+        value: (match[1] ?? match[2] ?? '').trim(),
         offset: startOffset + match.index,
       });
     }

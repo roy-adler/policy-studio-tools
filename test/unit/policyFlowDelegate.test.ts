@@ -27,7 +27,7 @@ const projectRoot = path.join(
 describe('policyRefName', () => {
   it('takes the last path segment of a policy path', () => {
     expect(policyRefName('/Policies/Commons/JWT verify')).toBe('JWT verify');
-    expect(policyRefName('"/Policies/Commons/JWT verify"')).toBe('JWT verify');
+    expect(policyRefName("/Policies/Commons/Owner's check'")).toBe("Owner's check'");
     expect(policyRefName('JWT verify')).toBe('JWT verify');
   });
 

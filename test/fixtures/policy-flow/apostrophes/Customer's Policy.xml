@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entityStoreData xmlns="http://www.vordel.com/2005/06/24/entityStore">
+  <entity type="FilterCircuit" entityPK="1">
+    <key type="CircuitContainer"><id field="name" value="Policies"/><key type="FilterCircuit"><id field="name" value="Customer's Policy"/></key></key>
+    <fval name="name"><value>Customer&apos;s Policy</value></fval>
+    <fval name="start"><value contentType="reference"><key type="CircuitContainer"><id field="name" value="Policies"/><key type="FilterCircuit"><id field="name" value="Customer's Policy"/><key type="AttributeCompareFilter"><id field="name" value="Check 'admin' role"/></key></key></key></value></fval>
+    <entity type="AttributeCompareFilter" entityPK="2" parentPK="1">
+      <fval name="name"><value>Check &apos;admin&apos; role</value></fval>
+      <fval name="successNode"><value contentType="reference"><key type="CircuitContainer"><id field="name" value="Policies"/><key type="FilterCircuit"><id field="name" value="Customer's Policy"/><key type="CircuitDelegateFilter"><id field="name" value="Load user&apos;s data"/></key></key></key></value></fval>
+      <fval name="failureNode"><value contentType="reference"><key type="CircuitContainer"><id field="name" value="Policies"/><key type="FilterCircuit"><id field="name" value="Customer's Policy"/><key type="Return403Filter"><id field="name" value="Reject: user&#39;s role"/></key></key></key></value></fval>
+    </entity>
+    <entity type="CircuitDelegateFilter" entityPK="3" parentPK="1">
+      <fval name="name"><value>Load user's data</value></fval>
+      <fval name="successNode"><value contentType="reference"><key type="CircuitContainer"><id field="name" value="Policies"/><key type="FilterCircuit"><id field="name" value="Customer's Policy"/><key type="TrueFilter"><id field="name" value="Done'"/></key></key></key></value></fval>
+    </entity>
+    <entity type="TrueFilter" entityPK="4" parentPK="1">
+      <fval name="name"><value>Done'</value></fval>
+    </entity>
+    <entity type="Return403Filter" entityPK="5" parentPK="1">
+      <fval name="name"><value>Reject: user's role</value></fval>
+    </entity>
+  </entity>
+</entityStoreData>

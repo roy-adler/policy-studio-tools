@@ -1,0 +1,25 @@
+---
+type: FilterCircuit
+fields:
+  name: Customer's Policy
+  start: ./Check 'admin' role
+children:
+- type: AttributeCompareFilter
+  fields:
+    name: Check 'admin' role
+  routing:
+    success: "../Load user's data"
+    failure: '../Reject: user''s role'
+- type: CircuitDelegateFilter
+  fields:
+    name: Load user's data
+    circuitPK: /Policies/Commons/Owner's lookup
+  routing:
+    success: ../Done'
+    failure: '../Reject: user''s role'
+- type: TrueFilter
+  fields:
+    name: Done'
+- type: Return403Filter
+  fields:
+    name: "Reject: user's role"
