@@ -1,5 +1,5 @@
 import type { ParsedCircuit, ParsedFilter } from './types';
-import { normalizeFilterNodeRef } from './textUtils';
+import { normalizeFilterNodeRef, policyRefName } from './textUtils';
 import { declaresNonCircuitType, firstYamlError, parseYamlEsDocuments } from './yamlEsDocumentParser';
 
 function readScalarBlock(lines: string[], startIndex: number): { value: string; endIndex: number } {
@@ -211,14 +211,15 @@ function parseYamlEsPolicy(content: string): ParsedCircuit[] {
       currentChild.type = trimmed.slice('type:'.length).trim().replace(/^["']|["']$/g, '');
     } else if (trimmed.startsWith('name:')) {
       currentChild.name = trimmed.slice('name:'.length).trim().replace(/^["']|["']$/g, '');
-    } else if (trimmed.startsWith('circuit:')) {
-      const value = trimmed.slice('circuit:'.length).trim().replace(/^["']|["']$/g, '');
-      const shortName = value.includes('/') ? (value.split('/').pop() ?? value) : value;
-      currentChild.referencedCircuits = [
-        ...(currentChild.referencedCircuits ?? []),
-        shortName,
-      ];
-      currentChild.circuitRef = shortName;
+    } else if (/^circuit(PK)?:/.test(trimmed)) {
+      const shortName = policyRefName(trimmed.slice(trimmed.indexOf(':') + 1));
+      if (shortName) {
+        currentChild.referencedCircuits = [
+          ...(currentChild.referencedCircuits ?? []),
+          shortName,
+        ];
+        currentChild.circuitRef ??= shortName;
+      }
     } else {
       const flowLink = parseFlowLinkKey(trimmed);
       if (flowLink) {

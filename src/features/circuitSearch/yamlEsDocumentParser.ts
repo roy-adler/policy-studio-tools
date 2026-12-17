@@ -1,6 +1,6 @@
 import { isMap, isScalar, isSeq, parseAllDocuments, type Node, type Pair, type YAMLMap } from 'yaml';
 import type { ParsedCircuit, ParsedFilter } from './types';
-import { normalizeFilterNodeRef } from './textUtils';
+import { normalizeFilterNodeRef, POLICY_CALL_FIELDS, policyRefName } from './textUtils';
 
 /**
  * Parses an Axway YAML entity-store policy file with a real YAML parser.
@@ -182,8 +182,11 @@ function readFilter(
   const attributes: string[] = [];
   const scripts: string[] = [];
   collectFieldValues(entity, (key, value) => {
-    if (key === 'circuit') {
-      circuitRefs.push(lastSegment(value));
+    if (POLICY_CALL_FIELDS.has(key)) {
+      const ref = policyRefName(value);
+      if (ref) {
+        circuitRefs.push(ref);
+      }
     } else if (key === 'attributeName') {
       attributes.push(value);
     } else if (key === 'script' || key === 'body') {
@@ -258,10 +261,6 @@ function firstContentOffset(root: YAMLMap): number | undefined {
   return first?.range?.[0];
 }
 
-function lastSegment(value: string): string {
-  const trimmed = value.trim();
-  return trimmed.includes('/') ? (trimmed.split('/').pop() ?? trimmed) : trimmed;
-}
 
 function lineStart(content: string, offset: number): number {
   const clamped = Math.max(0, Math.min(offset, content.length));

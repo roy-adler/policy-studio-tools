@@ -39,7 +39,7 @@ children:
 - type: CircuitDelegateFilter
   fields:
     name: Verify JWT
-    circuit: /Policies/Commons/JWT verify
+    circuitPK: /Policies/Commons/JWT verify
   routing:
     success: ../Allow
     failure: "../Reject: missing header"

@@ -67,6 +67,28 @@ export function normalizeFilterNodeRef(value: string | undefined): string | unde
   return trimmed;
 }
 
+/**
+ * Name of the policy a delegation filter calls (`circuit:` / `circuitPK:`).
+ * Exports store it as a path such as `/Policies/Commons/JWT verify`; the
+ * policy is the last segment. A `/` inside a name is escaped as `\/`, so
+ * only unescaped slashes separate segments.
+ */
+export function policyRefName(value: string | undefined): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const trimmed = value.trim().replace(/^["']|["']$/g, '').trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  const segments = trimmed.split(/(?<!\\)\//);
+  const last = segments.pop()?.trim() || segments.filter((entry) => entry.trim()).pop()?.trim() || trimmed;
+  return last.replace(/\\\//g, '/');
+}
+
+/** Field keys that hold the policy a delegation filter (CircuitDelegateFilter…) calls. */
+export const POLICY_CALL_FIELDS = new Set(['circuit', 'circuitPK']);
+
 export function matchesLiteral(haystack: string, needle: string): boolean {
   return haystack.toLowerCase().includes(needle.toLowerCase());
 }

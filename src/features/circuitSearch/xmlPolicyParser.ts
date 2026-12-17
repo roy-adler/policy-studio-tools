@@ -1,5 +1,5 @@
 import type { ParsedCircuit, ParsedFilter } from './types';
-import { normalizeFilterNodeRef } from './textUtils';
+import { normalizeFilterNodeRef, POLICY_CALL_FIELDS, policyRefName } from './textUtils';
 
 const NAME_ID_PATTERN =
   /<id\s+[^>]*field\s*=\s*["']name["'][^>]*value\s*=\s*["']([^"']+)["'][^>]*\/?>/gi;
@@ -13,7 +13,7 @@ const ATTRIBUTE_PATTERNS = [
 ];
 
 const CIRCUIT_REF_PATTERNS = [
-  /<fval\s+name\s*=\s*["']circuit["'][^>]*>\s*<value>([^<]*)<\/value>/gi,
+  /<fval\s+name\s*=\s*["']circuit(?:PK)?["'][^>]*>\s*<value>([^<]*)<\/value>/gi,
   /<circuitName>([^<]*)<\/circuitName>/gi,
   /successNode\s*=\s*["']([^"']+)["']/gi,
   /failureNode\s*=\s*["']([^"']+)["']/gi,
@@ -69,6 +69,24 @@ function readFlowNodeFval(content: string, fieldName: string): string | undefine
   }
   const innermost = ids[ids.length - 1]?.[1];
   return normalizeFilterNodeRef(innermost ? decodeXmlEntities(innermost) : undefined);
+}
+
+/**
+ * The policy a delegation filter calls: `circuitPK` (Policy Studio exports,
+ * usually an entity reference whose innermost key is the policy) or `circuit`.
+ */
+function readPolicyCallFval(content: string): string | undefined {
+  for (const field of POLICY_CALL_FIELDS) {
+    const plain = readFval(content, field);
+    if (plain) {
+      return policyRefName(decodeXmlEntities(plain));
+    }
+    const fromReference = readFlowNodeFval(content, field);
+    if (fromReference) {
+      return fromReference;
+    }
+  }
+  return undefined;
 }
 
 /** Blanks out `<value contentType="reference">…</value>` so their key ids are not read as names. */
@@ -276,7 +294,10 @@ function extractFiltersFromEntityBody(
       (m) => lastPathSegment(m.value.trim()),
     );
     const scripts = collectPatternMatches(localBody, SCRIPT_PATTERNS, filterStart);
-    const circuitRefValue = readFval(localBody, 'circuit');
+    const circuitRef = readPolicyCallFval(localBody);
+    if (circuitRef && !referencedCircuits.includes(circuitRef)) {
+      referencedCircuits.push(circuitRef);
+    }
 
     filters.push({
       name: filterName,
@@ -289,7 +310,7 @@ function extractFiltersFromEntityBody(
       content: localBody,
       successNode: readFlowNodeFval(localBody, 'successNode'),
       failureNode: readFlowNodeFval(localBody, 'failureNode'),
-      circuitRef: circuitRefValue ? lastPathSegment(circuitRefValue) : undefined,
+      circuitRef,
     });
   }
 
@@ -329,7 +350,7 @@ function parseSimplifiedPolicyXml(content: string): ParsedCircuit[] {
       );
       const scripts = collectPatternMatches(filterBody, SCRIPT_PATTERNS, filterStart);
       const circuitRefValue =
-        readElementText(filterBody, 'circuitName') ?? readFval(filterBody, 'circuit');
+        readElementText(filterBody, 'circuitName') ?? readPolicyCallFval(filterBody);
 
       filters.push({
         name: filterName,
