@@ -85,15 +85,15 @@ describe('CircuitDelegateFilter circuitPK', () => {
     <fval name="name"><value>Outer</value></fval>
     <entity type="CircuitDelegateFilter">
       <fval name="name"><value>Inception</value></fval>
-      <fval name="circuitPK"><value contentType="reference"><key type="CircuitContainer"><id field="name" value="Policies"/><key type="FilterCircuit"><id field="name" value="Inner &amp; Dream"/></key></key></value></fval>
+      <fval name="circuitPK"><value contentType="reference"><key type="CircuitContainer"><id field="name" value="Policies"/><key type="FilterCircuit"><id field="name" value="Inner &amp; Dream / Read"/></key></key></value></fval>
     </entity>
   </entity>
 </entityStoreData>`;
     const { circuits } = parsePolicyXml(content);
     const delegate = circuits[0].filters.find((filter) => filter.type === 'CircuitDelegateFilter');
     expect(delegate?.name).toBe('Inception');
-    expect(delegate?.circuitRef).toBe('Inner & Dream');
-    expect(delegate?.referencedCircuits).toContain('Inner & Dream');
+    expect(delegate?.circuitRef).toBe('Inner & Dream / Read');
+    expect(delegate?.referencedCircuits).toContain('Inner & Dream / Read');
   });
 
   it('counts as a policy call that resolves inside the project', async () => {
