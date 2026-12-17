@@ -12,7 +12,7 @@ import type { PolicyStudioProject } from '../projectRegistry/types';
 import { getSharedToolsHubService } from '../toolsSidebar/toolsHubService';
 import { buildFlowGraph } from './flowGraph';
 import { layoutFlowGraph, routeFlowEdges } from './flowLayout';
-import { getFlowPanelHtml } from './flowPanelHtml';
+import { getFlowPanelHtml, normalizeTreeWidth } from './flowPanelHtml';
 import { buildPolicyTree } from './policyTree';
 import { diagnoseProjects, parseErrorProblem, policyKey, type PolicyProblem } from './policyProblems';
 import { pickFilterDefinitionColumn } from './sideEditorColumn';
@@ -36,6 +36,9 @@ interface OpenPanel {
   refreshTimer?: ReturnType<typeof setTimeout>;
   nodeRanges: Map<string, { start: { line: number; character: number }; end: { line: number; character: number } }>;
 }
+
+/** Global state key: policy tree width last chosen in any Policy Flow panel. */
+const TREE_WIDTH_KEY = 'policyFlow.treeWidth';
 
 export class PolicyFlowViewService {
   private readonly panels = new Set<OpenPanel>();
@@ -178,7 +181,9 @@ export class PolicyFlowViewService {
       vscode.ViewColumn.Active,
       { enableScripts: true, retainContextWhenHidden: true },
     );
-    panel.webview.html = getFlowPanelHtml(String(Date.now()));
+    panel.webview.html = getFlowPanelHtml(String(Date.now()), {
+      treeWidth: this.context.globalState.get<number>(TREE_WIDTH_KEY),
+    });
 
     const open: OpenPanel = { panel, nodeRanges: new Map() };
     this.panels.add(open);
@@ -193,11 +198,17 @@ export class PolicyFlowViewService {
         circuitName?: string;
         projectId?: string;
         absolutePath?: string;
+        width?: number;
       }) => {
         switch (message.type) {
           case 'ready':
             void this.postPolicyTree(open);
             void this.postFlowData(open);
+            break;
+          case 'treeWidth':
+            if (typeof message.width === 'number') {
+              void this.context.globalState.update(TREE_WIDTH_KEY, normalizeTreeWidth(message.width));
+            }
             break;
           case 'refreshTree':
             void this.postPolicyTree(open, true);

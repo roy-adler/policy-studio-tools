@@ -1,4 +1,24 @@
-export function getFlowPanelHtml(nonce: string): string {
+/** Default width (px) of the policy tree pane. */
+export const DEFAULT_TREE_WIDTH = 260;
+/** Narrowest the policy tree pane may be dragged (px). */
+export const MIN_TREE_WIDTH = 160;
+
+/** A stored tree width as a whole number of px, or the default when it is not usable. */
+export function normalizeTreeWidth(value: unknown): number {
+  const width = typeof value === 'number' ? Math.round(value) : NaN;
+  if (!Number.isFinite(width)) {
+    return DEFAULT_TREE_WIDTH;
+  }
+  return Math.max(MIN_TREE_WIDTH, Math.min(width, 4000));
+}
+
+export interface FlowPanelHtmlOptions {
+  /** Starting width of the policy tree pane, e.g. the width last chosen in another panel. */
+  treeWidth?: number;
+}
+
+export function getFlowPanelHtml(nonce: string, options: FlowPanelHtmlOptions = {}): string {
+  const treeWidth = normalizeTreeWidth(options.treeWidth ?? DEFAULT_TREE_WIDTH);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -24,14 +44,28 @@ export function getFlowPanelHtml(nonce: string): string {
     #main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     #tree-pane {
       flex: none;
-      width: 260px;
-      max-width: 45vw;
+      width: ${treeWidth}px;
+      min-width: ${MIN_TREE_WIDTH}px;
       display: flex;
       flex-direction: column;
-      border-right: 1px solid var(--vscode-panel-border);
       background: var(--vscode-sideBar-background, var(--vscode-editor-background));
     }
-    body.tree-collapsed #tree-pane { display: none; }
+    body.tree-collapsed #tree-pane, body.tree-collapsed #tree-splitter { display: none; }
+    #tree-splitter {
+      flex: none;
+      width: 5px;
+      margin-left: -2px;
+      margin-right: -2px;
+      position: relative;
+      z-index: 2;
+      cursor: col-resize;
+      background: linear-gradient(to right, transparent 2px, var(--vscode-panel-border) 2px, var(--vscode-panel-border) 3px, transparent 3px);
+    }
+    #tree-splitter:hover, #tree-splitter:focus-visible, body.tree-resizing #tree-splitter {
+      background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder, #0969da));
+      outline: none;
+    }
+    body.tree-resizing { cursor: col-resize; user-select: none; }
     .tree-head { display: flex; gap: 4px; padding: 8px; border-bottom: 1px solid var(--vscode-panel-border); align-items: center; }
     .tree-head .tree-title { font-weight: 600; font-size: 11px; text-transform: uppercase; opacity: 0.8; margin-right: auto; }
     #tree-filter {
@@ -212,6 +246,7 @@ export function getFlowPanelHtml(nonce: string): string {
     <div id="tree" role="tree"></div>
     <div id="tree-message"></div>
   </aside>
+  <div id="tree-splitter" role="separator" aria-orientation="vertical" aria-controls="tree-pane" aria-label="Resize policy tree" tabindex="0" title="Drag to resize (double-click to reset)" aria-valuenow="${treeWidth}" aria-valuemin="${MIN_TREE_WIDTH}"></div>
   <div id="main">
   <header>
     <button class="icon-button" id="tree-show" title="Show policy tree" style="display:none">&raquo;</button>
@@ -598,13 +633,76 @@ export function getFlowPanelHtml(nonce: string): string {
     let onlyFaulty = !!saved.onlyFaulty;
     const faultyButton = document.getElementById('tree-faulty');
 
+    const treePane = document.getElementById('tree-pane');
+    const treeSplitter = document.getElementById('tree-splitter');
+    const DEFAULT_TREE_WIDTH = ${DEFAULT_TREE_WIDTH};
+    const MIN_TREE_WIDTH = ${MIN_TREE_WIDTH};
+    const MIN_FLOW_WIDTH = 240;
+    // The width the user chose; the pane shows it clamped to the window.
+    let treeWidth = typeof saved.treeWidth === 'number' ? saved.treeWidth : ${treeWidth};
+
     function saveState() {
       vscode.setState({
         expanded: Array.from(expanded),
         treeHidden: document.body.classList.contains('tree-collapsed'),
         onlyFaulty,
+        treeWidth,
       });
     }
+
+    function clampTreeWidth(width) {
+      const max = Math.max(MIN_TREE_WIDTH, window.innerWidth - MIN_FLOW_WIDTH);
+      return Math.round(Math.max(MIN_TREE_WIDTH, Math.min(width, max)));
+    }
+
+    function applyTreeWidth() {
+      const shown = clampTreeWidth(treeWidth);
+      treePane.style.width = shown + 'px';
+      treeSplitter.setAttribute('aria-valuenow', String(shown));
+      treeSplitter.setAttribute('aria-valuemax', String(clampTreeWidth(Infinity)));
+    }
+
+    function setTreeWidth(width, persist) {
+      treeWidth = clampTreeWidth(width);
+      applyTreeWidth();
+      if (persist) {
+        saveState();
+        vscode.postMessage({ type: 'treeWidth', width: treeWidth });
+      }
+    }
+
+    let resizeDrag = null;
+    treeSplitter.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      treeSplitter.setPointerCapture(e.pointerId);
+      resizeDrag = { startX: e.clientX, startWidth: treePane.getBoundingClientRect().width };
+      document.body.classList.add('tree-resizing');
+    });
+    treeSplitter.addEventListener('pointermove', (e) => {
+      if (!resizeDrag) return;
+      setTreeWidth(resizeDrag.startWidth + e.clientX - resizeDrag.startX, false);
+    });
+    function endTreeResize() {
+      if (!resizeDrag) return;
+      resizeDrag = null;
+      document.body.classList.remove('tree-resizing');
+      setTreeWidth(treeWidth, true);
+    }
+    treeSplitter.addEventListener('pointerup', endTreeResize);
+    treeSplitter.addEventListener('pointercancel', endTreeResize);
+    treeSplitter.addEventListener('dblclick', () => setTreeWidth(DEFAULT_TREE_WIDTH, true));
+    treeSplitter.addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 50 : 10;
+      if (e.key === 'ArrowLeft') setTreeWidth(clampTreeWidth(treeWidth) - step, true);
+      else if (e.key === 'ArrowRight') setTreeWidth(clampTreeWidth(treeWidth) + step, true);
+      else if (e.key === 'Home') setTreeWidth(MIN_TREE_WIDTH, true);
+      else if (e.key === 'End') setTreeWidth(Infinity, true);
+      else return;
+      e.preventDefault();
+    });
+    window.addEventListener('resize', applyTreeWidth);
+    applyTreeWidth();
 
     function setOnlyFaulty(value) {
       onlyFaulty = value;
