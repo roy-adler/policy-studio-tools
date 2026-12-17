@@ -1,3 +1,4 @@
+import { resolvePolicyRef } from '../circuitSearch/textUtils';
 import type { CircuitIndex } from '../circuitSearch/types';
 import type {
   CircuitGraphEdge,
@@ -16,6 +17,9 @@ function edgeId(from: string, to: string): string {
 
 function collectReferencedCircuits(index: CircuitIndex): Map<string, Set<string>> {
   const outbound = new Map<string, Set<string>>();
+  // Calls are written as paths (`/Policies/Folder/Name`) and names can
+  // contain `/`, so each reference is matched against the real names.
+  const names = [...index.circuitByName.keys()];
 
   for (const file of index.files) {
     for (const circuit of file.circuits) {
@@ -23,8 +27,12 @@ function collectReferencedCircuits(index: CircuitIndex): Map<string, Set<string>
       for (const filter of circuit.filters) {
         for (const referenced of filter.referencedCircuits) {
           const trimmed = referenced.trim();
-          if (trimmed) {
-            refs.add(trimmed);
+          if (!trimmed) {
+            continue;
+          }
+          const resolved = resolvePolicyRef(trimmed, names);
+          for (const name of resolved.length > 0 ? resolved : [trimmed]) {
+            refs.add(name);
           }
         }
       }

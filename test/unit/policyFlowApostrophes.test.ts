@@ -2,7 +2,7 @@ import * as fs from 'fs/promises';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 import type { ParsedCircuit } from '../../src/features/circuitSearch/types';
-import { normalizeFilterNodeRef, policyRefName, unquoteYamlScalar } from '../../src/features/circuitSearch/textUtils';
+import { normalizeFilterNodeRef, policyRefLabel, policyRefPath, unquoteYamlScalar } from '../../src/features/circuitSearch/textUtils';
 import { parsePolicyXml } from '../../src/features/circuitSearch/xmlPolicyParser';
 import { parsePolicyYaml } from '../../src/features/circuitSearch/yamlPolicyParser';
 import { diagnoseCircuit } from '../../src/features/policyFlowView/policyProblems';
@@ -29,7 +29,7 @@ describe('filter names with apostrophes', () => {
     const { circuits, error } = parsePolicyYaml(await read("Customer's Policy.yaml"));
     expect(error).toBeUndefined();
     expectResolved(circuits[0]);
-    expect(circuits[0]?.filters.find((f) => f.name === "Load user's data")?.circuitRef).toBe("Owner's lookup");
+    expect(circuits[0]?.filters.find((f) => f.name === "Load user's data")?.circuitRef).toBe("/Policies/Commons/Owner's lookup");
   });
 
   it('YAML with a syntax error: the fallback line parser keeps apostrophes too', async () => {
@@ -57,7 +57,8 @@ describe('filter names with apostrophes', () => {
   it('reference helpers keep quotes that belong to the name', () => {
     expect(normalizeFilterNodeRef("../Customers'")).toBe("Customers'");
     expect(normalizeFilterNodeRef("'Admin'")).toBe("'Admin'");
-    expect(policyRefName("/Policies/Owner's lookup'")).toBe("Owner's lookup'");
+    expect(policyRefPath("/Policies/Owner's lookup'")).toBe("/Policies/Owner's lookup'");
+    expect(policyRefLabel("/Policies/Owner's lookup'")).toBe("Owner's lookup'");
     expect(unquoteYamlScalar("'../Reject: user''s role'")).toBe("../Reject: user's role");
     expect(unquoteYamlScalar('"../Load user\'s data"')).toBe("../Load user's data");
     expect(unquoteYamlScalar("../Done'")).toBe("../Done'");

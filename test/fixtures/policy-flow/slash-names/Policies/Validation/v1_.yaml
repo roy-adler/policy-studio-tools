@@ -1,0 +1,9 @@
+---
+type: FilterCircuit
+fields:
+  name: v1/
+  start: ./Done
+children:
+- type: TrueFilter
+  fields:
+    name: Done

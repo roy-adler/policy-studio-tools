@@ -4,6 +4,7 @@ import { resolveCircuitDefinitions } from '../circuitNavigation/circuitNavigatio
 import type { CircuitDefinitionCandidate } from '../circuitNavigation/types';
 import { buildCircuitIndex, refreshIndexedFile } from '../circuitSearch/circuitIndex';
 import { readAndParsePolicyFile } from '../circuitSearch/policyFileDiscovery';
+import { resolvePolicyRef } from '../circuitSearch/textUtils';
 import type { ParsedCircuit } from '../circuitSearch/types';
 import { getProjectForFile } from '../projectRegistry/discoverProjects';
 import { getSharedProjectRegistryStore } from '../projectRegistry/projectRegistryService';
@@ -16,6 +17,7 @@ import { buildPolicyTree } from './policyTree';
 import { diagnoseProjects, parseErrorProblem, policyKey, type PolicyProblem } from './policyProblems';
 import { pickFilterDefinitionColumn } from './sideEditorColumn';
 import { POLICY_FLOW_TOOL } from './toolDescriptor';
+import type { FlowNode } from './types';
 
 const REFRESH_DEBOUNCE_MS = 300;
 const LARGE_FLOW_NODE_HINT = 150;
@@ -375,6 +377,7 @@ export class PolicyFlowViewService {
     }
 
     const graph = buildFlowGraph(circuit, content, await this.crossPolicyProblems(shown, circuit, parseError));
+    await this.labelPolicyCalls(shown, graph.nodes);
     const layout = layoutFlowGraph(graph);
 
     open.nodeRanges.clear();
@@ -438,6 +441,30 @@ export class PolicyFlowViewService {
       // The flow still renders without the cross-policy checks.
     }
     return problems;
+  }
+
+  /**
+   * Shows the real name of each called policy. Names can contain `/`, so the
+   * reference path is matched against the project's policies, not split.
+   */
+  private async labelPolicyCalls(shown: ShownCircuit, nodes: FlowNode[]): Promise<void> {
+    if (!nodes.some((node) => node.circuitRef)) {
+      return;
+    }
+    try {
+      const index = await buildCircuitIndex(shown.project);
+      for (const node of nodes) {
+        if (!node.circuitRef) {
+          continue;
+        }
+        const names = resolvePolicyRef(node.circuitRef, index.circuitByName.keys());
+        if (names.length > 0) {
+          node.circuitLabel = names[0];
+        }
+      }
+    } catch {
+      // Keep the best-guess labels.
+    }
   }
 
   private async openFilterDefinition(open: OpenPanel, nodeId: string): Promise<void> {

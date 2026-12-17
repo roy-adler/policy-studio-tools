@@ -177,8 +177,8 @@ describe('PathInventoryCache', () => {
 });
 
 describe('path search navigation', () => {
-  it('normalizes a fully qualified filterCircuit to its circuit name', () => {
-    expect(resolveServicePathCircuitName('/Policies/Commons/JWT/JWT verify')).toBe('JWT verify');
+  it('keeps a fully qualified filterCircuit whole (names can contain /; jump-to-circuit resolves it)', () => {
+    expect(resolveServicePathCircuitName('/Policies/Commons/JWT/JWT verify')).toBe('/Policies/Commons/JWT/JWT verify');
     expect(resolveServicePathCircuitName('  ./Local circuit  ')).toBe('Local circuit');
     expect(resolveServicePathCircuitName()).toBeUndefined();
   });

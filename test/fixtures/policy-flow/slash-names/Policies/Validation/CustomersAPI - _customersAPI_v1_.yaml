@@ -1,0 +1,14 @@
+---
+type: FilterCircuit
+fields:
+  name: CustomersAPI - /customersAPI/v1/
+  start: ./Check /customers path
+children:
+- type: TrueFilter
+  fields:
+    name: Check /customers path
+  routing:
+    success: ../Allow
+- type: TrueFilter
+  fields:
+    name: Allow

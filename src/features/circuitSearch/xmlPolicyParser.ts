@@ -1,5 +1,5 @@
 import type { ParsedCircuit, ParsedFilter } from './types';
-import { normalizeFilterNodeRef, POLICY_CALL_FIELDS, policyRefName } from './textUtils';
+import { normalizeFilterNodeRef, POLICY_CALL_FIELDS, policyRefPath, resolveFilterLinks } from './textUtils';
 
 // Attribute values end at the same kind of quote they open with, so an
 // apostrophe inside value="Don't stop" is part of the name.
@@ -15,7 +15,6 @@ const ATTRIBUTE_PATTERNS = [
 ];
 
 const CIRCUIT_REF_PATTERNS = [
-  /<fval\s+name\s*=\s*["']circuit(?:PK)?["'][^>]*>\s*<value>([^<]*)<\/value>/gi,
   /<circuitName>([^<]*)<\/circuitName>/gi,
   /successNode\s*=\s*(?:"([^"]+)"|'([^']+)')/gi,
   /failureNode\s*=\s*(?:"([^"]+)"|'([^']+)')/gi,
@@ -97,14 +96,14 @@ function readPolicyCallFval(content: string): string | undefined {
   for (const field of POLICY_CALL_FIELDS) {
     const plain = readFval(content, field);
     if (plain) {
-      return policyRefName(decodeXmlEntities(plain));
+      return policyRefPath(decodeXmlEntities(plain));
     }
     const reference = readReferenceFval(content, field);
     if (reference?.fromKey?.trim()) {
       return reference.fromKey.trim();
     }
     if (reference?.text) {
-      return policyRefName(reference.text);
+      return policyRefPath(reference.text);
     }
   }
   return undefined;
@@ -126,10 +125,6 @@ function decodeXmlEntities(value: string): string {
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&');
-}
-
-function lastPathSegment(value: string): string {
-  return value.includes('/') ? (value.split('/').pop() ?? value) : value;
 }
 
 export function isWellFormedXml(content: string): boolean {
@@ -315,7 +310,7 @@ function extractFiltersFromEntityBody(
 
     const attributes = collectPatternMatches(localBody, ATTRIBUTE_PATTERNS, filterStart).map((m) => m.value);
     const referencedCircuits = collectPatternMatches(localBody, CIRCUIT_REF_PATTERNS, filterStart).map(
-      (m) => lastPathSegment(m.value.trim()),
+      (m) => m.value.trim(),
     );
     const scripts = collectPatternMatches(localBody, SCRIPT_PATTERNS, filterStart);
     const circuitRef = readPolicyCallFval(localBody);
@@ -387,8 +382,11 @@ function parseSimplifiedPolicyXml(content: string): ParsedCircuit[] {
         content: filterBody,
         successNode: normalizeFilterNodeRef(readAttribute(`<Filter ${filterTag}>`, 'successNode')),
         failureNode: normalizeFilterNodeRef(readAttribute(`<Filter ${filterTag}>`, 'failureNode')),
-        circuitRef: circuitRefValue ? lastPathSegment(circuitRefValue) : undefined,
+        circuitRef: circuitRefValue,
       });
+      if (circuitRefValue && !referencedCircuits.includes(circuitRefValue)) {
+        referencedCircuits.push(circuitRefValue);
+      }
     }
 
     circuits.push({
@@ -461,7 +459,7 @@ function mergeCircuits(primary: ParsedCircuit[], secondary: ParsedCircuit[]): Pa
 export function parsePolicyXml(content: string): { circuits: ParsedCircuit[]; error?: string } {
   const simplified = parseSimplifiedPolicyXml(content);
   const axway = parseAxwayEntityStoreXml(content);
-  const circuits = mergeCircuits(simplified, axway);
+  const circuits = mergeCircuits(simplified, axway).map(resolveFilterLinks);
   const malformed = !isWellFormedXml(content);
 
   if (circuits.length > 0) {

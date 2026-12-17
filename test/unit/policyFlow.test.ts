@@ -233,7 +233,7 @@ describe('flow link extraction — YamlES fixtures', () => {
   it('captures circuit references separately from flow links', async () => {
     const { circuits } = await loadYamlCircuit('circuit-ref', 'Policies/CallerPolicy.yaml');
     const call = circuits[0].filters.find((f) => f.name === 'CallAuth');
-    expect(call?.circuitRef).toBe('AuthPolicy');
+    expect(call?.circuitRef).toBe('Policies/AuthPolicy');
     expect(call?.successNode).toBe('Respond');
   });
 
@@ -266,7 +266,7 @@ describe('flow link extraction — YAML entity store', () => {
     const { circuits } = await loadYamlCircuit('yaml-es', 'Policies/Delegate Flow.yaml');
     const call = circuits[0].filters.find((f) => f.name === 'Call Auth');
 
-    expect(call?.circuitRef).toBe('Auth Flow');
+    expect(call?.circuitRef).toBe('Policies/Auth Flow');
     expect(call?.successNode).toBe('Respond');
   });
 });
@@ -305,7 +305,7 @@ describe('buildFlowGraph — YAML scenarios', () => {
     const { content, circuits } = await loadYamlCircuit('yaml-es', 'Policies/Delegate Flow.yaml');
     const graph = buildFlowGraph(circuits[0], content);
 
-    expect(graph.nodes.find((n) => n.name === 'Call Auth')?.circuitRef).toBe('Auth Flow');
+    expect(graph.nodes.find((n) => n.name === 'Call Auth')?.circuitRef).toBe('Policies/Auth Flow');
     expect(graph.nodes.find((n) => n.name === 'Call Auth')?.isStart).toBe(true);
   });
 });
@@ -369,7 +369,7 @@ describe('buildFlowGraph', () => {
     const { content, circuits } = await loadYamlCircuit('circuit-ref', 'Policies/CallerPolicy.yaml');
     const graph = buildFlowGraph(circuits[0], content);
 
-    expect(graph.nodes.find((n) => n.name === 'CallAuth')?.circuitRef).toBe('AuthPolicy');
+    expect(graph.nodes.find((n) => n.name === 'CallAuth')?.circuitRef).toBe('Policies/AuthPolicy');
   });
 
   it('keeps parallel success and failure edges to the same target', () => {
