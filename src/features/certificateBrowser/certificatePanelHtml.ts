@@ -216,9 +216,9 @@ function renderDetails(
         <td>${keyCell(copy)}</td>
         <td>${count}</td>
         <td class="actions">
-          <button class="open-file" data-copy="${escapeHtml(copy.id)}" data-which="yaml">YAML</button>
-          ${copy.certFilePath ? `<button class="open-file" data-copy="${escapeHtml(copy.id)}" data-which="cert">PEM</button>` : ''}
-          ${copy.keyFilePath ? `<button class="open-file" data-copy="${escapeHtml(copy.id)}" data-which="key">Key</button>` : ''}
+          <button class="open-file" data-copy="${escapeHtml(copy.id)}" data-which="yaml">Open .yaml</button>
+          ${copy.certFilePath ? `<button class="open-file" data-copy="${escapeHtml(copy.id)}" data-which="cert">Open .pem</button>` : ''}
+          ${copy.keyFilePath ? `<button class="open-file" data-copy="${escapeHtml(copy.id)}" data-which="key">Open key</button>` : ''}
         </td>
       </tr>`;
     })
@@ -247,7 +247,18 @@ function renderDetails(
 
   return `<article class="details">
     <h2>${escapeHtml(group.names.join(' · '))}</h2>
-    <p>${statusPill(group)}</p>
+    <p class="detail-head">${statusPill(group)}
+      ${group.copies.some((copy) => copy.certFilePath)
+        ? `<button class="toolbar-button open-group-file" data-id="${escapeHtml(group.id)}" data-which="cert">Open PEM file</button>`
+        : ''}
+      ${group.copies.some((copy) => copy.keyFilePath)
+        ? `<button class="toolbar-button open-group-file" data-id="${escapeHtml(group.id)}" data-which="key">Open key file</button>`
+        : ''}
+      <button class="toolbar-button open-group-file" data-id="${escapeHtml(group.id)}" data-which="yaml">Open YAML</button>
+      ${group.copies.some((copy) => copy.certFilePath)
+        ? `<button class="toolbar-button open-group-file" data-id="${escapeHtml(group.id)}" data-which="reveal">Reveal in Explorer</button>`
+        : ''}
+    </p>
     ${sameNameNotice}
     ${errors}
     ${certificateTable}
@@ -343,6 +354,7 @@ function styles(): string {
     .pill.status-expired, .pill.status-unreadable { color: var(--vscode-errorForeground, #f85149); }
     .detail-pane { overflow: auto; padding: 16px; }
     .details h2 { margin: 0 0 6px; }
+    .detail-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .details h3 { margin: 20px 0 8px; font-size: 13px; }
     .notice { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--vscode-editorWarning-foreground);
       background: var(--vscode-inputValidation-warningBackground); }
@@ -494,6 +506,11 @@ export function renderCertificateBrowserHtml(
     document.querySelectorAll('.open-file').forEach((element) => {
       element.addEventListener('click', () => {
         vscode.postMessage({ type: 'openFile', copyId: element.getAttribute('data-copy'), which: element.getAttribute('data-which') });
+      });
+    });
+    document.querySelectorAll('.open-group-file').forEach((element) => {
+      element.addEventListener('click', () => {
+        vscode.postMessage({ type: 'openGroupFile', groupId: element.getAttribute('data-id'), which: element.getAttribute('data-which') });
       });
     });
     document.querySelectorAll('.usage-row').forEach((element) => {

@@ -7,9 +7,9 @@ import {
   type CertificateStatusFilter,
   type CertificateView,
 } from './certificatePanelHtml';
-import { loadCertificateSession } from './loadCertificateSession';
+import { loadCertificateSession, locationLabel } from './loadCertificateSession';
 import { CERTIFICATE_BROWSER_TOOL } from './toolDescriptor';
-import type { CertificateInventoryScope, CertificateSession } from './types';
+import type { CertificateCopy, CertificateInventoryScope, CertificateSession } from './types';
 
 type Scrolls = { inventoryScrollTop?: number; detailScrollTop?: number };
 
@@ -21,6 +21,7 @@ type IncomingMessage =
   | { type: 'setStatusFilter'; filter: CertificateStatusFilter }
   | { type: 'setView'; view: CertificateView }
   | { type: 'openFile'; copyId: string; which: 'yaml' | 'cert' | 'key' }
+  | { type: 'openGroupFile'; groupId: string; which: 'yaml' | 'cert' | 'key' | 'reveal' }
   | { type: 'openUsage'; usageIndex: number }
   | { type: 'copyText'; text: string };
 
@@ -153,6 +154,9 @@ export class CertificateBrowserService {
         }
         break;
       }
+      case 'openGroupFile':
+        await this.openGroupFile(message.groupId, message.which);
+        break;
       case 'openUsage': {
         const usage = this.session.usages[message.usageIndex];
         if (usage) {
@@ -165,6 +169,42 @@ export class CertificateBrowserService {
         void vscode.window.setStatusBarMessage('Certificate PEM copied', 2000);
         break;
     }
+  }
+
+  /** Open a file of the certificate; asks which copy when it sits in several places. */
+  private async openGroupFile(groupId: string, which: 'yaml' | 'cert' | 'key' | 'reveal'): Promise<void> {
+    const group = this.session?.groups.find((item) => item.id === groupId);
+    if (!group) {
+      return;
+    }
+    const pick = (copy: CertificateCopy) =>
+      which === 'yaml' ? copy.filePath : which === 'key' ? copy.keyFilePath : copy.certFilePath;
+    const candidates = group.copies.filter((copy) => pick(copy));
+    let chosen = candidates[0];
+    if (candidates.length > 1) {
+      const item = await vscode.window.showQuickPick(
+        candidates.map((copy) => ({
+          label: copy.projectDisplayName,
+          description: `${locationLabel(copy)} · ${copy.name}`,
+          detail: pick(copy),
+          copy,
+        })),
+        { placeHolder: 'This certificate is in several places. Which file?' },
+      );
+      if (!item) {
+        return;
+      }
+      chosen = item.copy;
+    }
+    const filePath = chosen && pick(chosen);
+    if (!filePath) {
+      return;
+    }
+    if (which === 'reveal') {
+      await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(filePath));
+      return;
+    }
+    await this.openAt(filePath, which === 'yaml' ? chosen.startOffset : 0);
   }
 
   private async openAt(filePath: string, offset: number): Promise<void> {

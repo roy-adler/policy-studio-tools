@@ -197,3 +197,16 @@ describe('certificate helpers', () => {
     expect(CERTIFICATE_BROWSER_TOOL.group).toBe('analyze');
   });
 });
+
+describe('certificate file buttons', () => {
+  it('offers Open PEM file, key file and Reveal for the selected certificate', () => {
+    const session = loadCertificateSession([ORDERS], { now: NOW });
+    const signing = session.groups.find((group) => group.names.includes('Orders Signing'))!;
+    const html = renderCertificateBrowserHtml(session, {
+      nonce: 'n', cspSource: 'csp', query: '', statusFilter: 'all', view: 'list', selectedId: signing.id,
+    });
+    expect(html).toContain('data-which="cert">Open PEM file</button>');
+    expect(html).toContain('data-which="key">Open key file</button>');
+    expect(html).toContain('data-which="reveal">Reveal in Explorer</button>');
+  });
+});
