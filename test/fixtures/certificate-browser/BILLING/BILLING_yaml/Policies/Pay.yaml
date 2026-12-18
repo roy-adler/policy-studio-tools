@@ -1,0 +1,11 @@
+---
+type: FilterCircuit
+fields:
+  name: Pay
+  start: ./Call Partner
+children:
+- type: ConnectToURL
+  fields:
+    name: Call Partner
+    sslTrustedCerts:
+    - '/Environment Configuration/Certificate Store/Shared Partner'

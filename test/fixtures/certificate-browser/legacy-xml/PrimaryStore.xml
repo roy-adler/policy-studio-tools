@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<entityStore>
+  <entity type="Certificates">
+    <id field="name" value="Certificate Store"/>
+    <entity type="Certificate">
+      <id field="dname" value="Shared Partner"/>
+      <fval name="dname"><value>Shared Partner</value></fval>
+      <fval name="content"><value>MIIDnjCCAoagAwIBAgIUNKiItdBgIBNaOKWO7LTYq5cImKgwDQYJKoZIhvcNAQELBQAwQDELMAkGA1UEBhMCREUxEzARBgNVBAoMClBhcnRuZXIgQUcxHDAaBgNVBAMME3BhcnRuZXIuZXhhbXBsZS5jb20wIBcNMjYxMjE4MDk1NTA1WhgPMjEyNjExMjQwOTU1MDVaMEAxCzAJBgNVBAYTAkRFMRMwEQYDVQQKDApQYXJ0bmVyIEFHMRwwGgYDVQQDDBNwYXJ0bmVyLmV4YW1wbGUuY29tMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuIkTdsL7fpZ3A6nUwZK5AFfSfGgkUxijc5AH9IS0XugAfUQ8p1zlUFmKIjKFkpMDmleUipP7ewW+5+ZvvsWr2iR7WfAU0JkCgGTU14yaXvewP5zMMtX5N6SGOJkUK9ziyT5u8n3FSqoZU+x5DLolPB5wsjwJI9VvnwVfp1vujtP/3rWnNER/7bXUv0OHIkN1L8q97w4kaeZdVEJ3O3aG3K4YiaJFFWb8ojbUQAuzg/Q6COhNFGyGgqzOD+CpSKvNX3bf1LPIjykQ8cWkbQQ70XQixl6SjD6PL3KgJCkK5VG4kRxYRgCaU9wAukRr+1ex3EIjX50raX21eeYOlC8OaQIDAQABo4GNMIGKMB0GA1UdDgQWBBQ/WubDNa2A93f/uBp9PA2jvLdzXTAfBgNVHSMEGDAWgBQ/WubDNa2A93f/uBp9PA2jvLdzXTAPBgNVHRMBAf8EBTADAQH/MDcGA1UdEQQwMC6CE3BhcnRuZXIuZXhhbXBsZS5jb22CF2FwaS5wYXJ0bmVyLmV4YW1wbGUuY29tMA0GCSqGSIb3DQEBCwUAA4IBAQBYRfyjv5k+rdEcP7LRIHhFQQMhzpLH/k8Qr0MgTE2X2ldtJI56yHIqjAucG5oFvMaSeOX6p9G4OeZlq1a29q7W7l0Oj1V5KkOWcSnMOQxoQvt007bz3sF/wnK20VHLzhdS3LPu0/KoV0NhSXhb/w5ZumX1Ml+tjQSpD6Kg2vpMfYtEKaluNzEhWenQZV30onFo6FDEfum/f99olmw7Kvct2XBj0TPXjVVMZ2A+iarkW6++oYNvilod9wdOltdQPmOg2rVLscuhbnjcp6T22l64NAbtfjXx5bLPt6mFiBneeiaP7D1Yi5XMHuLKrR0n/HzSq3dR2b9Ed4yCQwp1724m</value></fval>
+    </entity>
+  </entity>
+  <entity type="FilterCircuit">
+    <id field="name" value="Legacy Call"/>
+    <entity type="ConnectToURLFilter">
+      <id field="name" value="Call Partner"/>
+      <fval name="sslTrustedCerts"><value>&lt;key type='Certificates'&gt;&lt;id field='name' value='Certificate Store'/&gt;&lt;key type='Certificate'&gt;&lt;id field='dname' value='Shared Partner'/&gt;&lt;/key&gt;&lt;/key&gt;</value></fval>
+    </entity>
+  </entity>
+</entityStore>

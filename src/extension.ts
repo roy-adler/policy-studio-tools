@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { CacheBrowserService } from './features/cacheBrowser/cacheBrowserService';
+import { CertificateBrowserService } from './features/certificateBrowser/certificateBrowserService';
 import { CircuitGraphService } from './features/circuitGraph/circuitGraphService';
 import { CircuitNavigationService } from './features/circuitNavigation/circuitNavigationService';
 import { CircuitSearchService } from './features/circuitSearch/circuitSearchService';
@@ -53,6 +54,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const cacheBrowser = new CacheBrowserService(context);
   cacheBrowser.activate();
+
+  const certificateBrowser = new CertificateBrowserService(context);
+  certificateBrowser.activate();
 
   const traceViewer = new TraceViewerService(context);
   traceViewer.activate();

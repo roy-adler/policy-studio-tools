@@ -1,0 +1,5 @@
+---
+type: Certificate
+fields:
+  dname: Missing Pem
+  content: '{{file "Missing Pem-cert.pem" "pem"}}'

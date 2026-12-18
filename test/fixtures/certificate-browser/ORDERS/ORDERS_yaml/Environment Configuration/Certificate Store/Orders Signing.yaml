@@ -1,0 +1,6 @@
+---
+type: Certificate
+fields:
+  dname: Orders Signing
+  key: '{{file "Orders Signing-key.pem" "pem"}}'
+  content: '{{file "Orders Signing-cert.pem" "pem"}}'

@@ -1,0 +1,6 @@
+---
+type: Certificate
+fields:
+  dname: Billing Signing
+  key: '{{file "Billing Signing-key.pem" "pem"}}'
+  content: '{{file "Billing Signing-cert.pem" "pem"}}'

@@ -1,0 +1,5 @@
+---
+type: Certificate
+fields:
+  dname: Old Root CA
+  content: '{{file "Old Root CA-cert.pem" "pem"}}'

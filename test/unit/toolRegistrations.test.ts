@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CACHE_BROWSER_TOOL } from '../../src/features/cacheBrowser/toolDescriptor';
+import { CERTIFICATE_BROWSER_TOOL } from '../../src/features/certificateBrowser/toolDescriptor';
 import { CIRCUIT_GRAPH_TOOL } from '../../src/features/circuitGraph/toolDescriptor';
 import { JUMP_TO_CIRCUIT_TOOL } from '../../src/features/circuitNavigation/toolDescriptor';
 import { ENV_VALUES_EDITOR_TOOL } from '../../src/features/envValuesEditor/toolDescriptor';
@@ -22,6 +23,7 @@ const ALL_TOOLS = [
   ENV_VALUES_EDITOR_TOOL,
   KPS_EDITOR_TOOL,
   CACHE_BROWSER_TOOL,
+  CERTIFICATE_BROWSER_TOOL,
   PATH_TEMPLATE_VALIDATOR_TOOL,
   EXPORT_DOCUMENTATION_TOOL,
   TRACE_VIEWER_TOOL,

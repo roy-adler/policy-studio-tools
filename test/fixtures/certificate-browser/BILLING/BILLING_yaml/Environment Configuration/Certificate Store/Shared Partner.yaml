@@ -1,0 +1,5 @@
+---
+type: Certificate
+fields:
+  dname: Shared Partner
+  content: '{{file "Shared Partner-cert.pem" "pem"}}'

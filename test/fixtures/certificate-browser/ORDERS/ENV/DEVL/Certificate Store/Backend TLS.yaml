@@ -1,0 +1,5 @@
+---
+type: Certificate
+fields:
+  dname: Backend TLS
+  content: '{{file "Backend TLS-cert.pem" "pem"}}'

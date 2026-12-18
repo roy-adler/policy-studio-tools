@@ -1,0 +1,5 @@
+---
+type: Certificate
+fields:
+  dname: Converted Legacy
+  content: '{{file "Converted Legacy-cert.pem"}}'

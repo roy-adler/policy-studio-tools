@@ -1,0 +1,16 @@
+---
+type: FilterCircuit
+fields:
+  name: Sign Order
+  start: ./Sign
+children:
+- type: GenerateSignature
+  fields:
+    name: Sign
+    signingCert: /Environment Configuration/Certificate Store/Orders Signing
+- type: ConnectToURL
+  fields:
+    name: Call Partner
+    sslTrustedCerts:
+    - /Environment Configuration/Certificate Store/Shared Partner
+    - /Environment Configuration/Certificate Store/Old Root CA

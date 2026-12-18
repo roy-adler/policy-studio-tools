@@ -201,6 +201,11 @@
         "category": "Policy Studio"
       },
       {
+        "command": "policyStudioTools.openCertificateBrowser",
+        "title": "Open Certificates",
+        "category": "Policy Studio"
+      },
+      {
         "command": "policyStudioTools.kpsEditor.save",
         "title": "Save KPS Editor",
         "category": "Policy Studio"
@@ -271,6 +276,10 @@
         },
         {
           "command": "policyStudioTools.openCacheBrowser",
+          "when": "policyStudio.projectDetected"
+        },
+        {
+          "command": "policyStudioTools.openCertificateBrowser",
           "when": "policyStudio.projectDetected"
         },
         {
